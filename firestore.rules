@@ -71,7 +71,11 @@ service cloud.firestore {
 
       // Bebekler ve tüm alt kayıtlar (beslenme, uyku, aşı...): yalnızca üyeler.
       // Yeni kayıtta createdBy, yazan kişinin kendisi olmalı.
-      match /{document=**} {
+      // DİKKAT: burada /{document=**} yazılmamalı — rules v2'de sıfır segmenti
+      // de eşler ve aile belgesinin kendisine update/delete izni verir
+      // (üye listesi değiştirilebilir, aile silinebilir). Emülatör testi:
+      // test/rules/firestore.test.js.
+      match /babies/{babyId}/{document=**} {
         allow read, delete: if isMember(familyId);
         allow create: if isMember(familyId)
           && request.resource.data.createdBy == request.auth.uid;

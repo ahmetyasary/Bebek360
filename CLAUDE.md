@@ -28,6 +28,8 @@ Bebek360: doğum öncesi, doğum ve doğum sonrası bebeği 360° takip eden mob
   `BabyProvider`, `ChangeNotifierProxyProvider` ile aileye bağlanır; her kayda
   `createdBy` + `createdByRole` (anne/baba) yazar.
 - Kurallar `firestore.rules` / `storage.rules`; yayın: `firebase deploy --only firestore:rules,storage`.
+- Kural testleri (emülatör, Java 17 gerekir): `cd test/rules && npm install && npm test`.
+  Kuralları değiştirince önce bunları çalıştır. Storage henüz kurulu değil (Blaze gerekir).
 
 ## Tasarım dili
 
@@ -69,7 +71,7 @@ Kurallar:
 3. ✅ Aile modeli: `families/{id}` altında üyeler ve bebek; davet kodu akışı
    (`models/family.dart`, `providers/family_provider.dart`, `screens/root_gate.dart`,
    `family_setup_screen.dart`, `invite_screen.dart`, `firestore.rules`, `storage.rules`).
-   Açık: davet linki için deep link, QR tarayıcı, üye çıkarma, kuralların emülatör testi.
+   Açık: davet linki için deep link, QR tarayıcı, üye çıkarma.
 4. ✅ Gebelik ana ekranı (`pregnancy_today_screen.dart`), alt menü Bugün / Takvim /
    Kayıtlar / Aile (`home_screen.dart`, `calendar_screen.dart`). Kontrol/test haftaları
    `models/prenatal_schedule.dart` — kaynak: Sağlık Bakanlığı Doğum Öncesi Bakım Yönetim
