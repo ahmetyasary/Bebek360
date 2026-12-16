@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'daily_log.dart';
+import 'family.dart';
+
 enum DiaperType { wet, dirty, both }
 
 class Diaper {
@@ -9,12 +12,16 @@ class Diaper {
   final DiaperType type;
   final String? note;
 
+  /// Kaydı giren (Anne/Baba); eski kayıtlarda yok.
+  final ParentRole? createdByRole;
+
   const Diaper({
     required this.id,
     required this.babyId,
     required this.time,
     required this.type,
     this.note,
+    this.createdByRole,
   });
 
   factory Diaper.fromFirestore(DocumentSnapshot doc) {
@@ -27,6 +34,7 @@ class Diaper {
         (e) => e.toString() == data['type'] as String,
       ),
       note: data['note'] as String?,
+      createdByRole: roleFrom(data['createdByRole']),
     );
   }
 
@@ -39,6 +47,7 @@ class Diaper {
         (e) => e.toString() == map['type'] as String,
       ),
       note: map['note'] as String?,
+      createdByRole: roleFrom(map['createdByRole']),
     );
   }
 
@@ -65,6 +74,7 @@ class Diaper {
       time: time ?? this.time,
       type: type ?? this.type,
       note: note ?? this.note,
+      createdByRole: createdByRole,
     );
   }
 }

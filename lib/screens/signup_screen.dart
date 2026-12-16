@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/auth_provider.dart';
-import 'home_screen.dart';
+import '../utils/auth_errors.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -30,13 +31,14 @@ class _SignupScreenState extends State<SignupScreen> {
   Future<void> _signup() async {
     if (_formKey.currentState!.validate()) {
       if (_passwordController.text != _confirmPasswordController.text) {
+        final scheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
               'Şifreler eşleşmiyor',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: scheme.onError),
             ),
-            backgroundColor: Colors.red,
+            backgroundColor: scheme.error,
           ),
         );
         return;
@@ -48,20 +50,21 @@ class _SignupScreenState extends State<SignupScreen> {
           _emailController.text.trim(),
           _passwordController.text.trim(),
         );
+        // RootGate oturum değişimini dinler ve sıradaki ekrana geçer;
+        // kayıt ekranı üstte açıksa kapat.
         if (mounted && authProvider.isLoggedIn) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
-          );
+          Navigator.of(context).popUntil((route) => route.isFirst);
         }
       } catch (e) {
         if (mounted) {
+          final scheme = Theme.of(context).colorScheme;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Kayıt başarısız: ${e.toString()}',
-                style: const TextStyle(color: Colors.white),
+                authErrorMessage(e),
+                style: TextStyle(color: scheme.onError),
               ),
-              backgroundColor: Colors.red,
+              backgroundColor: scheme.error,
             ),
           );
         }
@@ -73,12 +76,19 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
 
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      // Degrade arka plan üst çubuğun arkasına da uzansın; aksi halde açık
+      // zemin üzerinde beyaz geri oku ve durum çubuğu görünmüyordu.
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          tooltip: 'Geri',
+          icon: Icon(Icons.arrow_back_rounded, color: scheme.onPrimary),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),

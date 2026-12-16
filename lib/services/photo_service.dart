@@ -35,12 +35,12 @@ class PhotoService {
   }
 
   Future<String?> uploadBabyPhoto(
-      String userId, String babyId, File photo) async {
+      String familyId, String babyId, File photo) async {
     try {
       final ref = _storage
           .ref()
-          .child('users')
-          .child(userId)
+          .child('families')
+          .child(familyId)
           .child('babies')
           .child(babyId)
           .child('profile.jpg');
@@ -59,7 +59,7 @@ class PhotoService {
   }
 
   Future<String?> uploadMomentPhoto(
-    String userId,
+    String familyId,
     String babyId,
     File photo,
   ) async {
@@ -67,8 +67,8 @@ class PhotoService {
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final ref = _storage
           .ref()
-          .child('users')
-          .child(userId)
+          .child('families')
+          .child(familyId)
           .child('babies')
           .child(babyId)
           .child('moments')

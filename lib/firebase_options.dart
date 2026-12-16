@@ -78,5 +78,4 @@ class DefaultFirebaseOptions {
     storageBucket: 'bebek360-f7e7f.firebasestorage.app',
     iosBundleId: 'com.example.bebek360',
   );
-
 }

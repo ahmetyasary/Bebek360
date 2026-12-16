@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/auth_provider.dart';
-import 'home_screen.dart';
+import '../utils/auth_errors.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -19,6 +19,31 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isPasswordVisible = false;
 
   @override
+  void initState() {
+    super.initState();
+    final email = context.read<AuthProvider>().rememberedEmail;
+    if (email != null) _emailController.text = email;
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    if (email.isEmpty || !email.contains('@')) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Önce e-posta adresini yaz, sonra tekrar dokun')));
+      return;
+    }
+    try {
+      await context.read<AuthProvider>().resetPassword(email);
+      messenger.showSnackBar(SnackBar(
+          content: Text('Şifre sıfırlama bağlantısı $email adresine '
+              'gönderildi (kayıtlıysa)')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(authErrorMessage(e))));
+    }
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
@@ -33,20 +58,21 @@ class _LoginScreenState extends State<LoginScreen> {
           _emailController.text.trim(),
           _passwordController.text.trim(),
         );
+        // RootGate oturum değişimini dinler ve sıradaki ekrana geçer;
+        // kayıt ekranı üstte açıksa kapat.
         if (mounted && authProvider.isLoggedIn) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
-          );
+          Navigator.of(context).popUntil((route) => route.isFirst);
         }
       } catch (e) {
         if (mounted) {
+          final scheme = Theme.of(context).colorScheme;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Giriş başarısız: ${e.toString()}',
-                style: const TextStyle(color: Colors.white),
+                authErrorMessage(e),
+                style: TextStyle(color: scheme.onError),
               ),
-              backgroundColor: Colors.red,
+              backgroundColor: scheme.error,
             ),
           );
         }
@@ -170,9 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const Text('Beni Hatırla'),
                               const Spacer(),
                               TextButton(
-                                onPressed: () {
-                                  // Şifremi unuttum
-                                },
+                                onPressed: _forgotPassword,
                                 child: const Text('Şifremi Unuttum'),
                               ),
                             ],

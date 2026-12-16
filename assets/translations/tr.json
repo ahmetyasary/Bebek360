@@ -49,5 +49,26 @@
     "privacy": "Gizlilik",
     "help": "Yardım",
     "logout": "Çıkış Yap"
+  },
+  "baby_form": {
+    "title_add": "Bebek ekle",
+    "title_edit": "Bebeği düzenle",
+    "status": "Durum",
+    "status_expected": "Bekleniyor",
+    "status_born": "Doğdu",
+    "name": "Bebeğin adı",
+    "name_optional": "Bebeğin adı (isteğe bağlı)",
+    "gender": "Cinsiyet",
+    "gender_unknown": "Sürpriz",
+    "gender_girl": "Kız",
+    "gender_boy": "Erkek",
+    "gender_hint": "Uygulamanın renkleri bu seçime göre değişir.",
+    "last_period": "Son adet tarihi (ilk gün)",
+    "due_date": "Tahmini doğum tarihi",
+    "due_date_hint": "Doktorunuz ultrasona göre farklı bir tarih verdiyse onu girin.",
+    "birth_date": "Doğum tarihi",
+    "week_day": "{}. hafta {}. gün",
+    "trimester": "{}. trimester",
+    "days_to_due": "Doğuma {} gün"
   }
-} 
+}

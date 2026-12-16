@@ -10,7 +10,14 @@ class AuthProvider with ChangeNotifier {
 
   AuthProvider(this._prefs) {
     _rememberMe = _prefs.getBool('rememberMe') ?? false;
+    // Eski sürümler şifreyi düz metin saklıyordu; varsa sil.
+    _prefs.remove('password');
   }
+
+  /// "Beni hatırla" açıkken giriş ekranında doldurulacak e-posta.
+  /// Şifre hiçbir zaman saklanmaz: Firebase oturumu zaten cihazda kalıcıdır,
+  /// kullanıcı çıkış yapana kadar yeniden giriş gerekmez.
+  String? get rememberedEmail => _rememberMe ? _prefs.getString('email') : null;
 
   User? get currentUser => _auth.currentUser;
   bool get isLoggedIn => currentUser != null;
@@ -20,6 +27,7 @@ class AuthProvider with ChangeNotifier {
   void setRememberMe(bool value) {
     _rememberMe = value;
     _prefs.setBool('rememberMe', value);
+    if (!value) _prefs.remove('email');
     notifyListeners();
   }
 
@@ -28,17 +36,15 @@ class AuthProvider with ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      final userCredential = await _auth.signInWithEmailAndPassword(
+      await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
 
       if (_rememberMe) {
         await _prefs.setString('email', email);
-        await _prefs.setString('password', password);
       } else {
         await _prefs.remove('email');
-        await _prefs.remove('password');
       }
 
       _isLoading = false;
@@ -74,7 +80,6 @@ class AuthProvider with ChangeNotifier {
       await _auth.signOut();
       notifyListeners();
     } catch (e) {
-      print('Error signing out: $e');
       rethrow;
     }
   }
@@ -124,16 +129,6 @@ class AuthProvider with ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       rethrow;
-    }
-  }
-
-  Future<void> autoLogin() async {
-    if (_rememberMe) {
-      final email = _prefs.getString('email');
-      final password = _prefs.getString('password');
-      if (email != null && password != null) {
-        await signIn(email, password);
-      }
     }
   }
 }

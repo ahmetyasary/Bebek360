@@ -1,52 +1,29 @@
 import 'package:flutter/material.dart';
-import 'home_screen.dart';
 
-class SplashScreen extends StatefulWidget {
+/// Açılışta oturum ve aile bilgisi yüklenirken gösterilir.
+/// Yönlendirmeyi RootGate yapar; bu ekran yalnızca görseldir.
+class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // 3 saniye sonra ana ekrana yönlendir
-    Future.delayed(const Duration(seconds: 3), () {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => const HomeScreen(),
-        ),
-      );
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.primary,
+      backgroundColor: scheme.primary,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.child_care,
-              size: 100,
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
+            Icon(Icons.child_care_outlined, size: 96, color: scheme.onPrimary),
             const SizedBox(height: 24),
-            CircularProgressIndicator(
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
+            CircularProgressIndicator(color: scheme.onPrimary),
             const SizedBox(height: 16),
             Text(
               'Bebek360',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onPrimary,
-              ),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: scheme.onPrimary,
+                  ),
             ),
           ],
         ),

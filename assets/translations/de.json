@@ -49,5 +49,26 @@
     "privacy": "Datenschutz",
     "help": "Hilfe",
     "logout": "Abmelden"
+  },
+  "baby_form": {
+    "title_add": "Baby hinzufügen",
+    "title_edit": "Baby bearbeiten",
+    "status": "Status",
+    "status_expected": "Erwartet",
+    "status_born": "Geboren",
+    "name": "Name des Babys",
+    "name_optional": "Name des Babys (optional)",
+    "gender": "Geschlecht",
+    "gender_unknown": "Überraschung",
+    "gender_girl": "Mädchen",
+    "gender_boy": "Junge",
+    "gender_hint": "Die App-Farben richten sich nach dieser Auswahl.",
+    "last_period": "Erster Tag der letzten Periode",
+    "due_date": "Errechneter Geburtstermin",
+    "due_date_hint": "Wenn Ihr Arzt per Ultraschall einen anderen Termin genannt hat, geben Sie diesen ein.",
+    "birth_date": "Geburtsdatum",
+    "week_day": "Woche {}, Tag {}",
+    "trimester": "{}. Trimester",
+    "days_to_due": "Noch {} Tage"
   }
-} 
+}

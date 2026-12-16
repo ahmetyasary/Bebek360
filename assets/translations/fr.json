@@ -49,5 +49,26 @@
     "privacy": "Confidentialité",
     "help": "Aide",
     "logout": "Déconnexion"
+  },
+  "baby_form": {
+    "title_add": "Ajouter un bébé",
+    "title_edit": "Modifier le bébé",
+    "status": "Statut",
+    "status_expected": "Attendu",
+    "status_born": "Né",
+    "name": "Prénom du bébé",
+    "name_optional": "Prénom du bébé (facultatif)",
+    "gender": "Sexe",
+    "gender_unknown": "Surprise",
+    "gender_girl": "Fille",
+    "gender_boy": "Garçon",
+    "gender_hint": "Les couleurs de l'application suivent ce choix.",
+    "last_period": "Premier jour des dernières règles",
+    "due_date": "Date prévue d'accouchement",
+    "due_date_hint": "Si votre médecin a donné une autre date à l'échographie, saisissez-la.",
+    "birth_date": "Date de naissance",
+    "week_day": "Semaine {}, jour {}",
+    "trimester": "{}e trimestre",
+    "days_to_due": "Encore {} jours"
   }
-} 
+}
