@@ -10,12 +10,53 @@ import '../providers/family_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/baby_palette.dart';
 import 'add_baby_screen.dart';
+import 'feedback_screen.dart';
 import 'invite_screen.dart';
 import 'settings_screen.dart';
 
 /// Aile sekmesi: üyeler, eş daveti, bebek ve ayarlar.
 class FamilyScreen extends StatelessWidget {
   const FamilyScreen({super.key});
+
+  /// Kurucu eşi çıkarır ya da kurucu olmayan üye ayrılır.
+  Future<void> _remove(BuildContext context, FamilyMember m,
+      {required bool self}) async {
+    final name = m.displayName.isEmpty ? m.role.label : m.displayName;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(self ? 'Aileden ayrılınsın mı?' : '$name çıkarılsın mı?'),
+        content: Text(self
+            ? 'Bebeğin kayıtlarını artık göremezsin. Kayıtlar silinmez, '
+                'ailede kalır. Yeniden katılmak için yeni bir davet kodu '
+                'gerekir.'
+            : '$name bebeğin kayıtlarını artık göremez. Kayıtlar silinmez. '
+                'Geçerli davet kodu da iptal edilir; yeniden katılması için '
+                'yeni kod gerekir.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(self ? 'Ayrıl' : 'Çıkar')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await context.read<FamilyProvider>().removeMember(m.uid);
+      if (!self) {
+        messenger.showSnackBar(SnackBar(content: Text('$name çıkarıldı')));
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+          content: Text(e is FamilyException
+              ? e.message
+              : 'Yapılamadı. Bağlantını kontrol et.')));
+    }
+  }
 
   void _push(BuildContext context, Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -72,21 +113,28 @@ class FamilyScreen extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(m.role.label),
-                  trailing: m.uid == myUid
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: palette.tint,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text('Sen',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: palette.deep)),
+                  trailing: m.uid != myUid && family?.createdBy == myUid
+                      ? IconButton(
+                          tooltip: 'Aileden çıkar',
+                          icon: Icon(Icons.person_remove_outlined,
+                              color: scheme.onSurfaceVariant),
+                          onPressed: () => _remove(context, m, self: false),
                         )
-                      : null,
+                      : m.uid == myUid
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: palette.tint,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text('Sen',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: palette.deep)),
+                            )
+                          : null,
                 ),
               if (hasPartner)
                 ListTile(
@@ -97,6 +145,19 @@ class FamilyScreen extends StatelessWidget {
                   title: const Text('Davet kodu'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _push(context, const InviteScreen()),
+                ),
+              if (family != null &&
+                  myUid != null &&
+                  family.createdBy != myUid &&
+                  family.members[myUid] != null)
+                ListTile(
+                  minTileHeight: 52,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: Icon(Icons.logout_rounded, color: scheme.error),
+                  title: Text('Aileden ayrıl',
+                      style: TextStyle(color: scheme.error)),
+                  onTap: () =>
+                      _remove(context, family.members[myUid]!, self: true),
                 ),
             ],
           ),
@@ -149,6 +210,14 @@ class FamilyScreen extends StatelessWidget {
                     body: const SettingsScreen(),
                   ),
                 ),
+              ),
+              ListTile(
+                minTileHeight: 52,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: const Icon(Icons.bug_report_outlined),
+                title: const Text('Hata bildir / öneri'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _push(context, const FeedbackScreen()),
               ),
             ],
           ),

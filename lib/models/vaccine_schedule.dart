@@ -87,32 +87,67 @@ const kVaccineSchedule = <ScheduledDose>[
 ];
 
 /// Yapılan doz kaydı: babies/{id}/vaccineDoses/{doseId}.
+/// Aşıdan sonra ailenin gördüğü durum; yalnızca kayıt içindir, uygulama
+/// değerlendirmez.
+enum VaccineReaction { fever, site, fussy, sleepy, appetite, rash }
+
+extension VaccineReactionX on VaccineReaction {
+  String get label => switch (this) {
+        VaccineReaction.fever => 'Ateş',
+        VaccineReaction.site => 'Aşı yerinde kızarıklık/şişlik',
+        VaccineReaction.fussy => 'Huzursuzluk',
+        VaccineReaction.sleepy => 'Uyku hali',
+        VaccineReaction.appetite => 'İştahsızlık',
+        VaccineReaction.rash => 'Döküntü',
+      };
+}
+
 class DoseRecord {
   final String doseId;
   final DateTime doneDate;
   final String? note;
+  final Set<VaccineReaction> reactions;
   final ParentRole? by;
 
   const DoseRecord({
     required this.doseId,
     required this.doneDate,
     this.note,
+    this.reactions = const {},
     this.by,
   });
 
   factory DoseRecord.fromFirestore(
           DocumentSnapshot<Map<String, dynamic>> doc) =>
-      DoseRecord(
-        doseId: doc.id,
-        doneDate: (doc.data()!['doneDate'] as Timestamp).toDate(),
-        note: doc.data()!['note'] as String?,
-        by: roleFrom(doc.data()!['createdByRole']),
+      DoseRecord.fromMap(doc.id, doc.data()!);
+
+  factory DoseRecord.fromMap(String id, Map<String, dynamic> d) => DoseRecord(
+        doseId: id,
+        doneDate: (d['doneDate'] as Timestamp).toDate(),
+        note: d['note'] as String?,
+        reactions: {
+          for (final r in (d['reactions'] as List?) ?? const [])
+            for (final v in VaccineReaction.values)
+              if (v.name == r) v,
+        },
+        by: roleFrom(d['createdByRole']),
       );
 
   Map<String, dynamic> toMap() => {
         'doneDate': Timestamp.fromDate(doneDate),
         if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
+        if (reactions.isNotEmpty)
+          'reactions': [
+            for (final v in VaccineReaction.values)
+              if (reactions.contains(v)) v.name
+          ],
       };
+
+  /// "Ateş, Huzursuzluk" ya da boş.
+  String get reactionsLine => [
+        for (final v in VaccineReaction.values)
+          if (reactions.contains(v)) v.label
+      ].join(', ');
 }
 
 enum DoseStatus { done, overdue, due, upcoming }

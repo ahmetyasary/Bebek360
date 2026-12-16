@@ -105,6 +105,14 @@ class FamilyProvider with ChangeNotifier {
       _family = Family.fromMap(snap.id, data);
       _setStatus(FamilyStatus.ready);
     }, onError: (Object e) {
+      // Aileden çıkarılan kişi artık okuyamaz: izin hatası = aile yok.
+      if (e is FirebaseException && e.code == 'permission-denied') {
+        _familySub?.cancel();
+        _familySub = null;
+        _family = null;
+        _setStatus(FamilyStatus.noFamily);
+        return;
+      }
       debugPrint('Aile dinleme hatası: $e');
       _error = e;
       notifyListeners();
@@ -218,6 +226,27 @@ class FamilyProvider with ChangeNotifier {
       }
     }
     throw const FamilyException('Kod üretilemedi, tekrar deneyin');
+  }
+
+  /// Kurucu diğer üyeyi çıkarır ya da üye kendisi ayrılır (kurallar:
+  /// validRemoval). Aktif davet kodu da silinir; çıkarılan eski kodla dönemez.
+  /// Kayıtlar silinmez, aileye kalır.
+  Future<void> removeMember(String memberUid) async {
+    _requireUser();
+    final f = _family;
+    if (f == null) throw const FamilyException('Aile bulunamadı');
+    if (memberUid == f.createdBy) {
+      throw const FamilyException('Aileyi kuran kişi çıkarılamaz');
+    }
+    final batch = _db.batch();
+    final code = f.activeInviteCode;
+    if (code != null) batch.delete(_invites.doc(code));
+    batch.update(_families.doc(f.id), {
+      'memberIds': FieldValue.arrayRemove([memberUid]),
+      'members.$memberUid': FieldValue.delete(),
+      if (code != null) 'activeInviteCode': FieldValue.delete(),
+    });
+    await batch.commit();
   }
 
   @override

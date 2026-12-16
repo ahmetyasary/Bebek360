@@ -118,4 +118,19 @@ void main() {
       expect(pregnancyWeekAt(due, DateTime(2026, 4, 1)), isNull);
     });
   });
+
+  test('ek gıda takvimi: güne göre gruplar, besinin kaçıncı günü', () {
+    FoodTrial t(String food, DateTime at) =>
+        FoodTrial(id: '$food$at', food: food, time: at);
+    final cal = foodCalendar([
+      t('Elma', DateTime(2027, 6, 1, 9)),
+      t('Elma', DateTime(2027, 6, 1, 17)),
+      t('Havuç', DateTime(2027, 6, 2, 10)),
+      t('elma', DateTime(2027, 6, 3, 9)),
+    ]);
+    expect(cal.map((d) => d.day.day), [3, 2, 1]);
+    expect(cal.first.items.single.dayNo, 2); // elma, 2. farklı gün
+    expect(cal.last.items.map((i) => i.dayNo), [1, 1]);
+    expect(cal[1].items.single.dayNo, 1);
+  });
 }

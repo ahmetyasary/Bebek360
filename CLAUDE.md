@@ -44,6 +44,11 @@ kontrol, hızlı erişim) · Tekme sayacı (10 hareket, halka dolar) · Doğum s
 (özet kartları, çalışan emzirme zamanlayıcısı, Anne/Baba etiketli akış, "Kayıt ekle" FAB) ·
 Eşini davet et (kod + link + QR) · Kız/Erkek tema varyantları.
 
+Logo: `assets/images/logo.png` (tam logo, giriş ekranında). Uygulama simgesi
+`assets/icons/app_icon.png` logodaki bebek işaretinden kırpıldı (yazısız);
+`dart run flutter_launcher_icons` ile üretilir — araç `ios/Runner.xcodeproj/project.pbxproj`
+içinde yanlış bir satırı değiştiriyor, çalıştırdıktan sonra o dosyayı geri al.
+
 Kod karşılığı:
 - `lib/theme/baby_palette.dart` — `BabyTheme { notr, kiz, erkek }`, renk paletleri,
   `AppColors` (sabit renkler), `AppMotion` (süreler/eğriler).
@@ -74,7 +79,7 @@ Kurallar:
 3. ✅ Aile modeli: `families/{id}` altında üyeler ve bebek; davet kodu akışı
    (`models/family.dart`, `providers/family_provider.dart`, `screens/root_gate.dart`,
    `family_setup_screen.dart`, `invite_screen.dart`, `firestore.rules`, `storage.rules`).
-   Açık: davet linki için deep link, QR tarayıcı, üye çıkarma.
+   Açık: davet linki için deep link, QR tarayıcı.
 4. ✅ Gebelik ana ekranı (`pregnancy_today_screen.dart`), alt menü Bugün / Takvim /
    Kayıtlar / Aile (`home_screen.dart`, `calendar_screen.dart`). Kontrol/test haftaları
    `models/prenatal_schedule.dart` — kaynak: Sağlık Bakanlığı Doğum Öncesi Bakım Yönetim
@@ -85,7 +90,7 @@ Kurallar:
    (`contraction_timer_screen.dart`, `models/contraction.dart`; oturum
    `babies/{id}/contractions`, her dokunuşta güncellenir, eş canlı görür; 5-1-1 ve
    37. hafta öncesi uyarısı). Yazmalar sunucu onayı beklemez (çevrimdışı çalışsın).
-   Açık: yarım tekme sayımı uygulama kapanınca kaybolur.
+   Yarım sayım cihazda saklanır (`kickDraft.{babyId}`, 12 saate kadar) ve geri yüklenir.
 6. ✅ Doğum modülü (Bugün ekranında "Doğuma hazırlık" kartı): hastane çantası
    (`hospital_bag_screen.dart`, `babies/{id}/bagItems`, eşler ortak işaretler), doğum planı
    (`birth_plan_screen.dart`, `babies/{id}/plans/birth`), "Bebek doğdu"
@@ -98,7 +103,7 @@ Kurallar:
    akış `BabyProvider.dayLog` (son 36 sa, 3 koleksiyon birleşik). Kayıtlar sekmesinde
    Beslenme/Bez/Uyku → `log_history_screen.dart`. Bebek seçici `widgets/baby_switcher.dart`,
    bebek silme (alt kayıtlarla) düzenleme ekranında. Uygulamada tıbbi eşik/norm yok.
-   Açık: seçili bebek uygulama açılınca hatırlanmıyor.
+   Seçili bebek cihazda aileye özel saklanır (`selectedBaby.{familyId}`).
 8. ✅ Aşı takvimi (`models/vaccine_schedule.dart`, `vaccine_schedule_screen.dart`; kaynak SB
    Ulusal Çocukluk Dönemi Aşılama Takvimi 2026, asi_karti_2026.pdf; yapılan dozlar
    `babies/{id}/vaccineDoses/{dozId}`, eş düzeltirse `update` + `_touch`). Büyüme
@@ -115,7 +120,7 @@ Kurallar:
    İstatistik (`statistics_screen.dart`) canlı `dayLog` ile 7/14/30 gün grafikleri; hesap
    `models/log_stats.dart` (ortalamaya bugün katılmaz). `dayLog` tek dinleyicili akış:
    bir ekranda tek StreamBuilder. Sahte Anılar/Alerji ekranları silindi (alerji ek gıda
-   takibiyle gelecek). Açık: `health_screen.dart` kullanılmayan eski sahte ekran.
+   takibiyle gelecek).
 10. ✅ "Yakında" modülleri: ek gıda ve alerji (`models/food_trial.dart`,
     `food_trials_screen.dart`; denemeler `babies/{id}/foodTrials`, alerji işareti
     `foodAllergies/{foodKey}`; kaka/cilt/duygu işaretleri, 27 besinlik temel liste, 6 ay
@@ -124,8 +129,15 @@ Kurallar:
     (gebelikte; `models/mother_weight.dart`, `mother_weight_screen.dart`, `motherWeights`;
     hedef aralık yok). Ortak form parçaları `widgets/date_time_button.dart` (`DateTimeButton`,
     `SelectChip`, `FormSheet`: düğme klavyenin üstünde). Kurallar genel, değişiklik gerekmedi.
-    Açık: Anılar (fotoğraf depolama kararı bekliyor), ek gıda denemelerinin takvimde
-    gösterilmesi.
+    Açık: Anılar (fotoğraf depolama kararı bekliyor).
+11. ✅ Kalan küçük işler: üye çıkarma / aileden ayrılma (`FamilyProvider.removeMember`,
+    kural `validRemoval`: kurucu eşi çıkarır, kurucu olmayan kendisi ayrılır, kurucu
+    çıkarılamaz; aktif davet kodu da silinir), aşı sonrası belirti kaydı
+    (`VaccineReaction`, doz kaydında `reactions`), doğum sonrası Takvim (yaklaşan/geciken
+    aşılar, doktor ziyaretleri, ek gıda günlüğü "Elma · 2. gün" — `foodCalendar`), hata
+    bildirimi (`feedback_screen.dart`, `feedback/{id}` yalnız oluşturulur, kimse okuyamaz;
+    konsoldan bakılır). Eski `health_screen.dart` ve `profile_screen.dart` silindi.
+    Kurallar değişti: yayınlanmadan üye çıkarma ve hata bildirimi çalışmaz.
 
 Değerlendirilecek fikirler (Philips Pregnancy+/Baby+ gibi uygulamalardan ilham — yalnızca
 fikir; metin, görsel ve 3D model kopyalanmaz): boyut karşılaştırması (meyve/hayvan),

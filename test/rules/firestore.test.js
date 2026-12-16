@@ -8,7 +8,10 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  arrayRemove,
   arrayUnion,
+  deleteField,
+  writeBatch,
   collection,
   deleteDoc,
   doc,
@@ -422,6 +425,107 @@ describe('bebekler ve kayıtlar', () => {
       updateDoc(doc(as('baba'), ...babyPath), { name: 'Nil Su', updatedBy: 'baba' }),
     );
     await assertFails(updateDoc(doc(as('baba'), ...babyPath), { createdBy: 'baba' }));
+  });
+});
+
+describe('üye çıkarma ve ayrılma', () => {
+  /** Uygulamadaki removeMember ile aynı yazım (davet kodu da silinir). */
+  const remove = (db, uid) => {
+    const b = writeBatch(db);
+    b.delete(doc(db, 'invites', 'ABC234'));
+    b.update(doc(db, 'families', FAMILY), {
+      memberIds: arrayRemove(uid),
+      [`members.${uid}`]: deleteField(),
+      activeInviteCode: deleteField(),
+    });
+    return b.commit();
+  };
+
+  // Kök beforeEach (clearFirestore) ile sıra karışmasın diye her testte.
+  const setup = async () => {
+    await seedFamily();
+    await assertSucceeds(join(as('baba'), 'baba', 'ABC234'));
+  };
+
+  test('kurucu eşi çıkarır; çıkarılan artık okuyamaz, eski kodla dönemez',
+    async () => {
+    await setup();
+      await assertSucceeds(remove(as('anne'), 'baba'));
+      await assertFails(getDoc(doc(as('baba'), 'families', FAMILY)));
+      await assertFails(join(as('baba'), 'baba', 'ABC234'));
+    });
+
+  test('kurucu olmayan üye kendisi ayrılabilir', async () => {
+    await setup();
+    await assertSucceeds(remove(as('baba'), 'baba'));
+    await assertFails(getDoc(doc(as('baba'), 'families', FAMILY)));
+  });
+
+  test('kurucu olmayan üye kurucuyu çıkaramaz', async () => {
+    await setup();
+    await assertFails(remove(as('baba'), 'anne'));
+  });
+
+  test('kurucu kendini çıkaramaz', async () => {
+    await setup();
+    await assertFails(remove(as('anne'), 'anne'));
+  });
+
+  test('üye olmayan kimseyi çıkaramaz', async () => {
+    await setup();
+    await assertFails(remove(as('yabanci'), 'baba'));
+  });
+
+  test('çıkarırken başka alan değiştirilemez, kod yenilenemez', async () => {
+    await setup();
+    await assertFails(updateDoc(doc(as('anne'), 'families', FAMILY), {
+      memberIds: arrayRemove('baba'),
+      'members.baba': deleteField(),
+      createdBy: 'baba',
+    }));
+    await assertFails(updateDoc(doc(as('anne'), 'families', FAMILY), {
+      memberIds: arrayRemove('baba'),
+      'members.baba': deleteField(),
+      activeInviteCode: 'ZZZ999',
+    }));
+  });
+
+  test('listeden silip üye kaydını bırakmak ya da tersi olmaz', async () => {
+    await setup();
+    await assertFails(updateDoc(doc(as('anne'), 'families', FAMILY), {
+      memberIds: arrayRemove('baba'),
+    }));
+    await assertFails(updateDoc(doc(as('anne'), 'families', FAMILY), {
+      'members.baba': deleteField(),
+    }));
+  });
+});
+
+describe('hata bildirimi', () => {
+  const fb = (uid, extra = {}) => ({
+    createdBy: uid,
+    familyId: FAMILY,
+    kind: 'bug',
+    text: 'Takvim açılmıyor, boş ekran geliyor.',
+    appVersion: '1.0.0+1',
+    device: 'iPhone · iOS 27',
+    createdAt: serverTimestamp(),
+    ...extra,
+  });
+
+  test('giriş yapan gönderir, kimse okuyamaz', async () => {
+    await assertSucceeds(setDoc(doc(as('anne'), 'feedback', 'f1'), fb('anne')));
+    await assertFails(getDoc(doc(as('anne'), 'feedback', 'f1')));
+    await assertFails(updateDoc(doc(as('anne'), 'feedback', 'f1'), { text: 'değiştirildi metin' }));
+    await assertFails(deleteDoc(doc(as('anne'), 'feedback', 'f1')));
+  });
+
+  test('başkası adına, girişsiz, kısa ya da fazladan alanla gönderilemez', async () => {
+    await assertFails(setDoc(doc(as('anne'), 'feedback', 'f2'), fb('baba')));
+    await assertFails(setDoc(doc(anon(), 'feedback', 'f3'), fb('anne')));
+    await assertFails(setDoc(doc(as('anne'), 'feedback', 'f4'), fb('anne', { text: 'kısa' })));
+    await assertFails(setDoc(doc(as('anne'), 'feedback', 'f5'), fb('anne', { extra: 1 })));
+    await assertFails(setDoc(doc(as('anne'), 'feedback', 'f6'), fb('anne', { kind: 'spam' })));
   });
 });
 

@@ -64,6 +64,13 @@ class KickSession {
 class KickCounter {
   final List<DateTime> _kicks = [];
 
+  KickCounter();
+
+  /// Cihazda saklanan yarım sayımdan devam eder (en fazla [kKickTarget]).
+  KickCounter.from(Iterable<DateTime> kicks) {
+    _kicks.addAll(kicks.take(kKickTarget));
+  }
+
   List<DateTime> get kicks => List.unmodifiable(_kicks);
   int get count => _kicks.length;
   bool get isStarted => _kicks.isNotEmpty;
@@ -101,4 +108,26 @@ class KickCounter {
         endedAt: endedAt ?? _kicks.last,
         kicks: kicks,
       );
+}
+
+/// Yarım kalan sayım bu kadar eskiyse geri yüklenmez (pencere 2 saat).
+const Duration kKickDraftMaxAge = Duration(hours: 12);
+
+/// Yarım sayımı cihazda saklamak için: hareket zamanları, ms, virgülle.
+String encodeKickDraft(List<DateTime> kicks) =>
+    kicks.map((k) => k.millisecondsSinceEpoch).join(',');
+
+/// Saklanan yarım sayımı çözer; bozuk, boş, tamamlanmış ya da
+/// [kKickDraftMaxAge]'den eskiyse null döner.
+List<DateTime>? decodeKickDraft(String? raw, DateTime now) {
+  if (raw == null || raw.isEmpty) return null;
+  final kicks = <DateTime>[];
+  for (final part in raw.split(',')) {
+    final ms = int.tryParse(part);
+    if (ms == null) return null;
+    kicks.add(DateTime.fromMillisecondsSinceEpoch(ms));
+  }
+  if (kicks.isEmpty || kicks.length >= kKickTarget) return null;
+  if (now.difference(kicks.first) > kKickDraftMaxAge) return null;
+  return kicks;
 }

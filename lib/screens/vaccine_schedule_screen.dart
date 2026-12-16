@@ -6,6 +6,7 @@ import '../models/baby.dart';
 import '../models/vaccine_schedule.dart';
 import '../providers/baby_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/date_time_button.dart';
 import '../theme/baby_palette.dart';
 import 'baby_today_screen.dart' show RoleChip;
 
@@ -38,6 +39,7 @@ class _VaccineScheduleScreenState extends State<VaccineScheduleScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      useSafeArea: true,
       builder: (_) => _DoseSheet(baby: baby, dose: dose, record: record),
     );
   }
@@ -289,6 +291,7 @@ class _DoseRow extends StatelessWidget {
           Icons.check_circle_rounded,
           dark ? AppColors.sageTint : AppColors.sage,
           'Yapıldı · ${loc.formatShortMonthDay(record!.doneDate)}'
+              '${record!.reactions.isEmpty ? '' : ' · ${record!.reactionsLine}'}'
         ),
       DoseStatus.overdue => (
           Icons.error_outline_rounded,
@@ -367,6 +370,7 @@ class _DoseSheet extends StatefulWidget {
 
 class _DoseSheetState extends State<_DoseSheet> {
   late DateTime _date;
+  late Set<VaccineReaction> _reactions;
   final _note = TextEditingController();
 
   @override
@@ -377,6 +381,7 @@ class _DoseSheetState extends State<_DoseSheet> {
     // Önerilen tarih geçtiyse onu, yoksa bugünü öner.
     _date = widget.record?.doneDate ?? (due.isBefore(now) ? due : now);
     _note.text = widget.record?.note ?? '';
+    _reactions = {...?widget.record?.reactions};
   }
 
   @override
@@ -405,80 +410,92 @@ class _DoseSheetState extends State<_DoseSheet> {
     final birth = widget.baby.birthDate!;
     final done = widget.record != null;
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${d.vaccine.code} · ${d.dose}',
-                style:
-                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 4),
-            Text(d.vaccine.name,
-                style: TextStyle(height: 1.45, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 4),
-            Text(
-                'Takvimde: ${d.ageLabel} · ${loc.formatMediumDate(d.dueDate(birth))}',
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _date,
-                  firstDate: birth,
-                  lastDate: DateTime.now(),
-                );
-                if (picked != null) setState(() => _date = picked);
-              },
-              icon: const Icon(Icons.event_outlined),
-              label: Text('Yapıldığı gün: ${loc.formatMediumDate(_date)}'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _note,
-              maxLength: 200,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Not (isteğe bağlı)',
-                hintText: 'Ör. aile sağlığı merkezi, aşı sonrası durum',
-              ),
-            ),
-            const SizedBox(height: 4),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: palette.button,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 52),
-                shape: const StadiumBorder(),
-              ),
-              onPressed: () => _run(
-                (p) => p.markDoseDone(
-                  widget.baby.id,
-                  DoseRecord(doseId: d.id, doneDate: _date, note: _note.text),
-                  exists: done,
-                ),
-                done ? 'Güncellendi' : 'Yapıldı olarak işaretlendi',
-              ),
-              child: Text(done ? 'Güncelle' : 'Yapıldı olarak işaretle'),
-            ),
-            if (done) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                style: TextButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 48)),
-                onPressed: () => _run((p) => p.unmarkDose(widget.baby.id, d.id),
-                    'İşaret kaldırıldı'),
-                child: const Text('İşareti kaldır'),
-              ),
-            ],
-          ],
+    return FormSheet(
+      children: [
+        Text('${d.vaccine.code} · ${d.dose}',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text(d.vaccine.name,
+            style: TextStyle(height: 1.45, color: scheme.onSurfaceVariant)),
+        const SizedBox(height: 4),
+        Text(
+            'Takvimde: ${d.ageLabel} · ${loc.formatMediumDate(d.dueDate(birth))}',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+          onPressed: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _date,
+              firstDate: birth,
+              lastDate: DateTime.now(),
+            );
+            if (picked != null) setState(() => _date = picked);
+          },
+          icon: const Icon(Icons.event_outlined),
+          label: Text('Yapıldığı gün: ${loc.formatMediumDate(_date)}'),
         ),
+        const SizedBox(height: 16),
+        const FieldLabel('Aşı sonrası', hint: 'gördüysen işaretle'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in VaccineReaction.values)
+            SelectChip(
+              label: r.label,
+              selected: _reactions.contains(r),
+              onSelected: (on) =>
+                  setState(() => on ? _reactions.add(r) : _reactions.remove(r)),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _note,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Not (isteğe bağlı)',
+            hintText: 'Ör. aile sağlığı merkezi, ateş kaç derece',
+          ),
+        ),
+        const FootNote('Uygulama aşı sonrası durumu değerlendirmez, yalnızca '
+            'kaydeder. Endişelendiğinde doktoruna ya da aile sağlığı '
+            'merkezine danış.'),
+      ],
+      button: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.button,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 52),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: () => _run(
+              (p) => p.markDoseDone(
+                widget.baby.id,
+                DoseRecord(
+                    doseId: d.id,
+                    doneDate: _date,
+                    note: _note.text,
+                    reactions: _reactions),
+                exists: done,
+              ),
+              done ? 'Güncellendi' : 'Yapıldı olarak işaretlendi',
+            ),
+            child: Text(done ? 'Güncelle' : 'Yapıldı olarak işaretle'),
+          ),
+          if (done)
+            TextButton(
+              style: TextButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48)),
+              onPressed: () => _run((p) => p.unmarkDose(widget.baby.id, d.id),
+                  'İşaret kaldırıldı'),
+              child: const Text('İşareti kaldır'),
+            ),
+        ],
       ),
     );
   }
