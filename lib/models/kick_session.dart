@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'family.dart';
 
@@ -36,27 +36,20 @@ class KickSession {
   Duration get duration => endedAt.difference(startedAt);
   bool get reachedTarget => count >= kKickTarget;
 
-  factory KickSession.fromFirestore(
-      DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data()!;
-    final role = d['createdByRole'] as String?;
-    return KickSession(
-      id: doc.id,
-      startedAt: (d['startedAt'] as Timestamp).toDate(),
-      endedAt: (d['endedAt'] as Timestamp).toDate(),
-      kicks: [
-        for (final t in (d['kicks'] as List? ?? const []))
-          (t as Timestamp).toDate(),
-      ],
-      createdByRole: ParentRole.values.where((r) => r.name == role).firstOrNull,
-    );
-  }
+  /// Tablo: kicks
+  factory KickSession.fromMap(Row d) => KickSession(
+        id: d['id'] as String,
+        startedAt: tsReq(d['started_at']),
+        endedAt: tsReq(d['ended_at']),
+        kicks: [for (final t in (d['kicks'] as List? ?? const [])) tsReq(t)],
+        createdByRole: enumOrNull(ParentRole.values, d['created_by_role']),
+      );
 
-  Map<String, dynamic> toMap() => {
-        'startedAt': Timestamp.fromDate(startedAt),
-        'endedAt': Timestamp.fromDate(endedAt),
+  Row toMap() => {
+        'started_at': iso(startedAt),
+        'ended_at': iso(endedAt),
         'count': count,
-        'kicks': [for (final k in kicks) Timestamp.fromDate(k)],
+        'kicks': [for (final k in kicks) iso(k)],
       };
 }
 

@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'family.dart';
 
@@ -96,26 +96,26 @@ class HealthEntry {
   factory HealthEntry.fromMap(String id, Map<String, dynamic> d) => HealthEntry(
         id: id,
         kind: _byName(HealthKind.values, d['kind']) ?? HealthKind.doctor,
-        time: (d['time'] as Timestamp).toDate(),
-        temp: (d['temp'] as num?)?.toDouble(),
+        time: tsReq(d['time']),
+        temp: dbl(d['temp']),
         site: _byName(TempSite.values, d['site']),
         medicine: _text(d['medicine']),
         dose: _text(d['dose']),
         doctor: _text(d['doctor']),
         reason: _text(d['reason']),
         note: _text(d['note']),
-        createdByRole: _byName(ParentRole.values, d['createdByRole']),
+        createdByRole: _byName(ParentRole.values, d['created_by_role']),
       );
 
   Map<String, dynamic> toMap() => {
         'kind': kind.name,
-        'time': Timestamp.fromDate(time),
-        if (temp != null) 'temp': temp,
-        if (site != null) 'site': site!.name,
-        if (_text(medicine) case final v?) 'medicine': v,
-        if (_text(dose) case final v?) 'dose': v,
-        if (_text(doctor) case final v?) 'doctor': v,
-        if (_text(reason) case final v?) 'reason': v,
-        if (_text(note) case final v?) 'note': v,
+        'time': iso(time),
+        'temp': temp,
+        'site': site?.name,
+        'medicine': _text(medicine),
+        'dose': _text(dose),
+        'doctor': _text(doctor),
+        'reason': _text(reason),
+        'note': _text(note),
       };
 }

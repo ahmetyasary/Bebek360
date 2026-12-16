@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'family.dart';
 import 'pregnancy.dart';
@@ -26,21 +26,19 @@ class MotherWeight {
     this.createdByRole,
   });
 
-  factory MotherWeight.fromMap(String id, Map<String, dynamic> d) {
-    final role = d['createdByRole'] as String?;
-    return MotherWeight(
-      id: id,
-      date: (d['date'] as Timestamp).toDate(),
-      kg: (d['kg'] as num).toDouble(),
-      beforePregnancy: d['beforePregnancy'] as bool? ?? false,
-      createdByRole: ParentRole.values.where((r) => r.name == role).firstOrNull,
-    );
-  }
+  /// Tablo: mother_weights
+  factory MotherWeight.fromMap(String id, Row d) => MotherWeight(
+        id: id,
+        date: tsReq(d['date']),
+        kg: dbl(d['kg']) ?? 0,
+        beforePregnancy: d['before_pregnancy'] as bool? ?? false,
+        createdByRole: enumOrNull(ParentRole.values, d['created_by_role']),
+      );
 
-  Map<String, dynamic> toMap() => {
-        'date': Timestamp.fromDate(date),
+  Row toMap() => {
+        'date': iso(date),
         'kg': kg,
-        'beforePregnancy': beforePregnancy,
+        'before_pregnancy': beforePregnancy,
       };
 }
 

@@ -52,8 +52,16 @@ class _SignupScreenState extends State<SignupScreen> {
         );
         // RootGate oturum değişimini dinler ve sıradaki ekrana geçer;
         // kayıt ekranı üstte açıksa kapat.
-        if (mounted && authProvider.isLoggedIn) {
+        if (!mounted) return;
+        if (authProvider.isLoggedIn) {
           Navigator.of(context).popUntil((route) => route.isFirst);
+        } else {
+          // Supabase'de e-posta onayı açıksa oturum onaydan sonra açılır.
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Hesap oluşturuldu. E-postana gelen bağlantıyla '
+                'onaylayıp giriş yap.'),
+          ));
+          Navigator.of(context).pop();
         }
       } catch (e) {
         if (mounted) {
@@ -130,7 +138,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(

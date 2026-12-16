@@ -1,18 +1,18 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../providers/family_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/date_time_button.dart';
 
-/// Hata bildirimi ve öneri: feedback/{id} belgesine yazılır (yalnızca
-/// oluşturulur, uygulamadan okunmaz; geliştirici Firebase konsolunda görür).
+/// Hata bildirimi ve öneri: feedback tablosuna yazılır (yalnızca eklenir,
+/// uygulamadan okunmaz; geliştirici Supabase panelinde görür).
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
 
@@ -61,14 +61,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     HapticFeedback.lightImpact();
     try {
       final pkg = await PackageInfo.fromPlatform();
-      await FirebaseFirestore.instance.collection('feedback').add({
-        'createdBy': family.uid,
-        'familyId': family.family?.id,
+      await Supabase.instance.client.from('feedback').insert({
+        'created_by': family.uid,
+        'family_id': family.family?.id,
         'kind': _kind.name,
         'text': text,
-        'appVersion': '${pkg.version}+${pkg.buildNumber}',
+        'app_version': '${pkg.version}+${pkg.buildNumber}',
         if (_withDevice) 'device': await _deviceLine(),
-        'createdAt': FieldValue.serverTimestamp(),
       }).timeout(const Duration(seconds: 15));
       messenger.showSnackBar(
           const SnackBar(content: Text('Teşekkürler, bildirimin iletildi')));

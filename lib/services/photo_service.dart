@@ -1,15 +1,23 @@
 import 'dart:io';
-import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config/supabase_config.dart';
+
+/// Fotoğraf seçme ve Supabase Storage'a yükleme.
+///
+/// Kova özeldir: yol {familyId}/{babyId}/{dosya}; yalnız aile üyeleri erişir
+/// (storage.objects RLS). Satırlarda URL değil yol saklanır; gösterirken
+/// [signedUrl] ile süreli bağlantı alınır.
 class PhotoService {
-  static final PhotoService _instance = PhotoService._();
-  static PhotoService get instance => _instance;
+  static final PhotoService instance = PhotoService._();
+  PhotoService._();
 
   final ImagePicker _picker = ImagePicker();
-  final FirebaseStorage _storage = FirebaseStorage.instance;
-
-  PhotoService._();
+  StorageFileApi get _bucket =>
+      Supabase.instance.client.storage.from(SupabaseConfig.photoBucket);
 
   Future<File?> pickImage({
     required ImageSource source,
@@ -18,82 +26,49 @@ class PhotoService {
     int? quality,
   }) async {
     try {
-      final XFile? pickedFile = await _picker.pickImage(
+      final picked = await _picker.pickImage(
         source: source,
         maxWidth: maxWidth,
         maxHeight: maxHeight,
         imageQuality: quality,
       );
-
-      if (pickedFile != null) {
-        return File(pickedFile.path);
-      }
+      return picked == null ? null : File(picked.path);
     } catch (e) {
-      print('Error picking image: $e');
+      debugPrint('Fotoğraf seçilemedi: $e');
+      return null;
     }
-    return null;
   }
 
+  /// Bebek profil fotoğrafı; dönen değer Storage yoludur (hata: null).
   Future<String?> uploadBabyPhoto(
       String familyId, String babyId, File photo) async {
+    final path = '$familyId/$babyId/profile.jpg';
     try {
-      final ref = _storage
-          .ref()
-          .child('families')
-          .child(familyId)
-          .child('babies')
-          .child(babyId)
-          .child('profile.jpg');
-
-      final uploadTask = ref.putFile(
-        photo,
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-
-      final snapshot = await uploadTask;
-      return await snapshot.ref.getDownloadURL();
+      await _bucket.upload(path, photo,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+      return path;
     } catch (e) {
-      print('Error uploading photo: $e');
+      debugPrint('Fotoğraf yüklenemedi: $e');
       return null;
     }
   }
 
-  Future<String?> uploadMomentPhoto(
-    String familyId,
-    String babyId,
-    File photo,
-  ) async {
+  /// Gösterim için süreli bağlantı (varsayılan 1 saat).
+  Future<String?> signedUrl(String path, {int seconds = 3600}) async {
     try {
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final ref = _storage
-          .ref()
-          .child('families')
-          .child(familyId)
-          .child('babies')
-          .child(babyId)
-          .child('moments')
-          .child('$timestamp.jpg');
-
-      final uploadTask = ref.putFile(
-        photo,
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-
-      final snapshot = await uploadTask;
-      return await snapshot.ref.getDownloadURL();
+      return await _bucket.createSignedUrl(path, seconds);
     } catch (e) {
-      print('Error uploading moment photo: $e');
+      debugPrint('Fotoğraf bağlantısı alınamadı: $e');
       return null;
     }
   }
 
-  Future<bool> deletePhoto(String photoUrl) async {
+  Future<bool> deletePhoto(String path) async {
     try {
-      final ref = _storage.refFromURL(photoUrl);
-      await ref.delete();
+      await _bucket.remove([path]);
       return true;
     } catch (e) {
-      print('Error deleting photo: $e');
+      debugPrint('Fotoğraf silinemedi: $e');
       return false;
     }
   }

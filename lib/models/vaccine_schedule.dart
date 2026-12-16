@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'daily_log.dart';
 import 'family.dart';
@@ -117,30 +117,26 @@ class DoseRecord {
     this.by,
   });
 
-  factory DoseRecord.fromFirestore(
-          DocumentSnapshot<Map<String, dynamic>> doc) =>
-      DoseRecord.fromMap(doc.id, doc.data()!);
-
   factory DoseRecord.fromMap(String id, Map<String, dynamic> d) => DoseRecord(
         doseId: id,
-        doneDate: (d['doneDate'] as Timestamp).toDate(),
+        doneDate: tsReq(d['done_date']),
         note: d['note'] as String?,
         reactions: {
           for (final r in (d['reactions'] as List?) ?? const [])
             for (final v in VaccineReaction.values)
               if (v.name == r) v,
         },
-        by: roleFrom(d['createdByRole']),
+        by: roleFrom(d['created_by_role']),
       );
 
   Map<String, dynamic> toMap() => {
-        'doneDate': Timestamp.fromDate(doneDate),
-        if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
-        if (reactions.isNotEmpty)
-          'reactions': [
-            for (final v in VaccineReaction.values)
-              if (reactions.contains(v)) v.name
-          ],
+        // Tablo: vaccine_doses. Boş alanlar da yazılır: düzeltmede eski not/belirti silinsin.
+        'done_date': iso(doneDate),
+        'note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
+        'reactions': [
+          for (final v in VaccineReaction.values)
+            if (reactions.contains(v)) v.name
+        ],
       };
 
   /// "Ateş, Huzursuzluk" ya da boş.

@@ -1,10 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
+import '../data/row.dart';
 import 'daily_log.dart';
 import 'family.dart';
 
 enum DiaperType { wet, dirty, both }
 
+/// Tablo: diapers
 class Diaper {
   final String id;
   final String babyId;
@@ -12,7 +12,7 @@ class Diaper {
   final DiaperType type;
   final String? note;
 
-  /// Kaydı giren (Anne/Baba); eski kayıtlarda yok.
+  /// Kaydı giren (Anne/Baba).
   final ParentRole? createdByRole;
 
   const Diaper({
@@ -24,57 +24,20 @@ class Diaper {
     this.createdByRole,
   });
 
-  factory Diaper.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return Diaper(
-      id: doc.id,
-      babyId: data['babyId'] as String,
-      time: (data['time'] as Timestamp).toDate(),
-      type: DiaperType.values.firstWhere(
-        (e) => e.toString() == data['type'] as String,
-      ),
-      note: data['note'] as String?,
-      createdByRole: roleFrom(data['createdByRole']),
-    );
-  }
+  factory Diaper.fromMap(Row m) => Diaper(
+        id: m['id'] as String,
+        babyId: m['baby_id'] as String,
+        time: tsReq(m['time']),
+        type: enumByName(DiaperType.values, m['type'], DiaperType.wet),
+        note: m['note'] as String?,
+        createdByRole: roleFrom(m['created_by_role']),
+      );
 
-  factory Diaper.fromMap(Map<String, dynamic> map) {
-    return Diaper(
-      id: map['id'] as String,
-      babyId: map['babyId'] as String,
-      time: (map['time'] as Timestamp).toDate(),
-      type: DiaperType.values.firstWhere(
-        (e) => e.toString() == map['type'] as String,
-      ),
-      note: map['note'] as String?,
-      createdByRole: roleFrom(map['createdByRole']),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'babyId': babyId,
-      'time': Timestamp.fromDate(time),
-      'type': type.toString(),
-      'note': note,
-    };
-  }
-
-  Diaper copyWith({
-    String? id,
-    String? babyId,
-    DateTime? time,
-    DiaperType? type,
-    String? note,
-  }) {
-    return Diaper(
-      id: id ?? this.id,
-      babyId: babyId ?? this.babyId,
-      time: time ?? this.time,
-      type: type ?? this.type,
-      note: note ?? this.note,
-      createdByRole: createdByRole,
-    );
-  }
+  Row toMap() => {
+        'id': id,
+        'baby_id': babyId,
+        'time': iso(time),
+        'type': type.name,
+        'note': note,
+      };
 }

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:bebek360/models/family.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -30,24 +29,22 @@ void main() {
     test('pretty', () => expect(InviteCode.pretty('ABC234'), 'ABC 234'));
   });
 
-  test('Family.fromMap', () {
-    final f = Family.fromMap('f1', {
-      'createdBy': 'u1',
-      'memberIds': ['u1', 'u2'],
-      'members': {
-        'u1': {'role': 'anne', 'displayName': 'Ayşe'},
-        'u2': {
-          'role': 'baba',
-          'displayName': 'Ahmet',
-          'joinedAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
-        },
-      },
-      'activeInviteCode': 'ABC234',
-    });
+  test('Family.fromRows', () {
+    final f = Family.fromRows({'id': 'f1', 'created_by': 'u1'}, [
+      {'user_id': 'u2', 'role': 'baba', 'display_name': 'Ahmet', 'joined_at': '2026-12-01T09:00:00Z'},
+      {'user_id': 'u1', 'role': 'anne', 'display_name': 'Ayşe', 'joined_at': '2026-11-01T09:00:00Z'},
+    ]);
     expect(f.hasPartner, isTrue);
+    expect(f.memberIds, ['u1', 'u2']); // katılma sırasıyla
     expect(f.member('u2')!.role, ParentRole.baba);
-    expect(f.member('u2')!.joinedAt, DateTime(2026, 12, 1));
+    expect(f.member('u2')!.joinedAt, DateTime.utc(2026, 12, 1, 9).toLocal());
     expect(f.member('u1')!.role.label, 'Anne');
+  });
+
+  test('FamilyInvite.fromMap', () {
+    final inv = FamilyInvite.fromMap({'code': 'ABC234', 'expires_at': '2026-12-20T00:00:00Z'});
+    expect(inv.code, 'ABC234');
+    expect(inv.expiresAt, DateTime.utc(2026, 12, 20).toLocal());
   });
 
   test('FamilyInvite.isExpired', () {
