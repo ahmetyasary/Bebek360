@@ -337,6 +337,84 @@ describe('bebekler ve kayıtlar', () => {
     await assertSucceeds(getDocs(collection(as('baba'), ...babyPath, 'kicks')));
   });
 
+  test('kasılma oturumu: annenin açtığı oturumu baba günceller', async () => {
+    await seed((db) => setDoc(doc(db, ...babyPath), { name: 'Nil', createdBy: 'anne' }));
+    await join(as('baba'), 'baba', 'ABC234');
+    const ref = doc(as('anne'), ...babyPath, 'contractions', 's1');
+    await assertSucceeds(
+      setDoc(ref, stamped('anne', { startedAt: Timestamp.now(), endedAt: null, contractions: [] })),
+    );
+    await assertSucceeds(
+      updateDoc(doc(as('baba'), ...babyPath, 'contractions', 's1'), {
+        contractions: [{ start: Timestamp.now(), end: null }],
+        updatedBy: 'baba',
+      }),
+    );
+  });
+
+  test('emzirme zamanlayıcısı: annenin başlattığını baba durdurur', async () => {
+    await seed((db) => setDoc(doc(db, ...babyPath), { name: 'Nil', createdBy: 'anne' }));
+    await join(as('baba'), 'baba', 'ABC234');
+    await assertSucceeds(
+      setDoc(
+        doc(as('anne'), ...babyPath, 'feedings', 'f1'),
+        stamped('anne', { startTime: Timestamp.now(), endTime: null, segments: [] }),
+      ),
+    );
+    await assertSucceeds(
+      updateDoc(doc(as('baba'), ...babyPath, 'feedings', 'f1'), {
+        endTime: Timestamp.now(),
+        updatedBy: 'baba',
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(as('baba'), ...babyPath, 'feedings', 'f1'), { createdBy: 'baba' }),
+    );
+    await assertFails(getDoc(doc(as('baska'), ...babyPath, 'feedings', 'f1')));
+  });
+
+  test('hastane çantası ve doğum planı: eş işaretler ve düzenler', async () => {
+    await seed((db) => setDoc(doc(db, ...babyPath), { name: 'Nil', createdBy: 'anne' }));
+    await join(as('baba'), 'baba', 'ABC234');
+    const item = doc(as('anne'), ...babyPath, 'bagItems', 'i1');
+    await assertSucceeds(setDoc(item, stamped('anne', { title: 'Kimlik', checked: false })));
+    await assertSucceeds(
+      updateDoc(doc(as('baba'), ...babyPath, 'bagItems', 'i1'), {
+        checked: true,
+        checkedByRole: 'baba',
+      }),
+    );
+    const plan = doc(as('baba'), ...babyPath, 'plans', 'birth');
+    await assertSucceeds(setDoc(plan, stamped('baba', { hospital: 'X' })));
+    await assertSucceeds(
+      updateDoc(doc(as('anne'), ...babyPath, 'plans', 'birth'), { hospital: 'Y' }),
+    );
+    await assertFails(getDoc(doc(as('baska'), ...babyPath, 'plans', 'birth')));
+  });
+
+  test('aşı dozu ve büyüme: eş düzeltir, işareti kaldırır', async () => {
+    await seed((db) => setDoc(doc(db, ...babyPath), { name: 'Nil', createdBy: 'anne' }));
+    await join(as('baba'), 'baba', 'ABC234');
+    const dose = doc(as('anne'), ...babyPath, 'vaccineDoses', 'bcg-1');
+    await assertSucceeds(setDoc(dose, stamped('anne', { doneDate: new Date() })));
+    // Eş tarihi düzeltir (createdBy korunur).
+    await assertSucceeds(
+      updateDoc(doc(as('baba'), ...babyPath, 'vaccineDoses', 'bcg-1'), {
+        note: 'ASM',
+        updatedBy: 'baba',
+      }),
+    );
+    // Eşin üzerine yeni damga ile yazması reddedilir.
+    await assertFails(
+      setDoc(doc(as('baba'), ...babyPath, 'vaccineDoses', 'bcg-1'),
+        stamped('baba', { doneDate: new Date() })),
+    );
+    await assertSucceeds(deleteDoc(doc(as('baba'), ...babyPath, 'vaccineDoses', 'bcg-1')));
+    const g = doc(as('baba'), ...babyPath, 'growth', 'g1');
+    await assertSucceeds(setDoc(g, stamped('baba', { weight: 4.2, date: new Date() })));
+    await assertFails(getDoc(doc(as('baska'), ...babyPath, 'growth', 'g1')));
+  });
+
   test('güncellemede createdBy değiştirilemez', async () => {
     await seed((db) => setDoc(doc(db, ...babyPath), { name: 'Nil', createdBy: 'anne' }));
     await join(as('baba'), 'baba', 'ABC234');

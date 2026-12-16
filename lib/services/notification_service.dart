@@ -1,151 +1,97 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:timezone/data/latest.dart' as tz;
 
+import '../models/reminders.dart';
+
+/// Yerel bildirimler (cihazda planlanır; sunucu/Cloud Functions yok).
+/// Aşı ve gebelik takvimi hatırlatmaları her cihazda ayrı kurulur:
+/// anne ve baba kendi telefonlarında açarsa ikisi de bildirim alır.
 class NotificationService {
-  static final NotificationService _instance = NotificationService._();
-  static NotificationService get instance => _instance;
+  NotificationService._();
+  static final instance = NotificationService._();
 
-  final FlutterLocalNotificationsPlugin _notifications =
-      FlutterLocalNotificationsPlugin();
+  final _plugin = FlutterLocalNotificationsPlugin();
+  Future<void>? _ready;
 
-  NotificationService._() {
-    _init();
-  }
-
-  Future<void> _init() async {
-    const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
-
-    const settings =
-        InitializationSettings(android: androidSettings, iOS: iosSettings);
-
-    await _notifications.initialize(settings);
-    tz.initializeTimeZones();
-  }
-
-  Future<void> showNotification({
-    required int id,
-    required String title,
-    required String body,
-    String? payload,
-  }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'bebek360_channel',
-      'Bebek360 Bildirimleri',
-      channelDescription: 'Bebek360 uygulaması bildirimleri',
-      importance: Importance.max,
+  static const _details = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'bebek360_takvim',
+      'Takvim hatırlatmaları',
+      channelDescription: 'Aşı ve gebelik kontrolü hatırlatmaları',
+      importance: Importance.high,
       priority: Priority.high,
-    );
-
-    const iosDetails = DarwinNotificationDetails(
+    ),
+    iOS: DarwinNotificationDetails(
       presentAlert: true,
-      presentBadge: true,
+      presentBanner: true,
+      presentList: true,
       presentSound: true,
-    );
+    ),
+  );
 
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
+  Future<void> _init() => _ready ??= () async {
+        // Zamanlar mutlak an olarak verilir (UTC'ye çevrilir), cihaz saat
+        // dilimi ayrıca gerekmez.
+        tzdata.initializeTimeZones();
+        await _plugin.initialize(const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          // İzin yalnızca kullanıcı hatırlatmaları açınca istenir.
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+        ));
+      }();
 
-    await _notifications.show(id, title, body, details, payload: payload);
+  /// İzin ister; verildiyse true.
+  Future<bool> requestPermission() async {
+    await _init();
+    final ios = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    if (ios != null) {
+      return await ios.requestPermissions(alert: true, sound: true) ?? false;
+    }
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) {
+      return await android.requestNotificationsPermission() ?? false;
+    }
+    return false;
   }
 
-  Future<void> scheduleNotification({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime scheduledDate,
-    String? payload,
-  }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'bebek360_channel',
-      'Bebek360 Bildirimleri',
-      channelDescription: 'Bebek360 uygulaması bildirimleri',
-      importance: Importance.max,
-      priority: Priority.high,
-    );
-
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    await _notifications.zonedSchedule(
-      id,
-      title,
-      body,
-      tz.TZDateTime.from(scheduledDate, tz.local),
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      payload: payload,
-    );
-  }
-
-  Future<void> cancelNotification(int id) async {
-    await _notifications.cancel(id);
-  }
-
-  Future<void> cancelAllNotifications() async {
-    await _notifications.cancelAll();
-  }
-
-  Future<void> scheduleNextFeeding({
-    required DateTime lastFeedingTime,
-    required Duration interval,
-  }) async {
-    final nextFeeding = lastFeedingTime.add(interval);
-    if (nextFeeding.isAfter(DateTime.now())) {
-      await scheduleNotification(
-        id: 1,
-        title: 'Beslenme Zamanı',
-        body: 'Bebeğinizin beslenme zamanı geldi',
-        scheduledDate: nextFeeding,
-      );
+  /// Bekleyen tüm bildirimleri [planned] ile değiştirir.
+  Future<void> replaceAll(List<PlannedReminder> planned) async {
+    await _init();
+    await _plugin.cancelAll();
+    for (final r in planned) {
+      try {
+        await _plugin.zonedSchedule(
+          r.id,
+          r.title,
+          r.body,
+          tz.TZDateTime.from(r.when, tz.UTC),
+          _details,
+          // Tam saat izni (SCHEDULE_EXACT_ALARM) gerektirmez.
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      } catch (e) {
+        debugPrint('Bildirim planlanamadı (${r.id}): $e');
+      }
     }
   }
 
-  Future<void> scheduleSleepReminder({
-    required DateTime wakeTime,
-    required Duration awakeWindow,
-  }) async {
-    final nextSleep = wakeTime.add(awakeWindow);
-    if (nextSleep.isAfter(DateTime.now())) {
-      await scheduleNotification(
-        id: 2,
-        title: 'Uyku Zamanı',
-        body: 'Bebeğinizin uyku zamanı yaklaşıyor',
-        scheduledDate: nextSleep.subtract(const Duration(minutes: 15)),
-      );
-    }
+  Future<void> cancelAll() async {
+    await _init();
+    await _plugin.cancelAll();
   }
 
-  Future<void> scheduleDiaperReminder({
-    required DateTime lastChange,
-    required Duration interval,
-  }) async {
-    final nextChange = lastChange.add(interval);
-    if (nextChange.isAfter(DateTime.now())) {
-      await scheduleNotification(
-        id: 3,
-        title: 'Bez Kontrolü',
-        body: 'Bebeğinizin bezini kontrol etme zamanı geldi',
-        scheduledDate: nextChange,
-      );
-    }
+  Future<int> pendingCount() async {
+    await _init();
+    return (await _plugin.pendingNotificationRequests()).length;
   }
 }

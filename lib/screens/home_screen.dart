@@ -7,18 +7,11 @@ import '../providers/baby_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/baby_palette.dart';
 import 'add_baby_screen.dart';
-import 'allergy_screen.dart';
-import 'baby_dashboard_screen.dart';
+import 'baby_today_screen.dart';
 import 'calendar_screen.dart';
-import 'diaper_screen.dart';
-import 'feeding_screen.dart';
-import 'growth_screen.dart';
-import 'moments_screen.dart';
+import 'family_screen.dart';
 import 'pregnancy_today_screen.dart';
-import 'settings_screen.dart';
-import 'sleep_screen.dart';
-import 'statistics_screen.dart';
-import 'vaccine_screen.dart';
+import 'records_screen.dart';
 
 /// Ana iskelet: Bugün / Takvim / Kayıtlar / Aile (tasarım tuvali).
 /// Eski 10 sekmenin kayıt ekranları "Kayıtlar" altında listelenir.
@@ -98,11 +91,7 @@ class TodayTab extends StatelessWidget {
     if (baby.status == BabyStatus.expected) {
       return PregnancyTodayScreen(baby: baby);
     }
-    // TODO(yol haritası 7): doğum sonrası ekran yeni tasarıma taşınacak.
-    return Scaffold(
-      appBar: AppBar(title: Text(baby.displayName)),
-      body: const BabyDashboardScreen(),
-    );
+    return BabyTodayScreen(key: ValueKey(baby.id), baby: baby);
   }
 }
 
@@ -158,62 +147,10 @@ class _NoBaby extends StatelessWidget {
   }
 }
 
-/// Eski sekmelerdeki kayıt ekranları; doğum sonrası ekranlar 7. adımda
-/// yeni tasarıma taşınacak.
-class RecordsScreen extends StatelessWidget {
-  const RecordsScreen({super.key});
-
-  static final _items = <(IconData, String, Widget Function())>[
-    (Icons.restaurant_outlined, 'Beslenme', () => const FeedingScreen()),
-    (Icons.baby_changing_station_outlined, 'Bez', () => const DiaperScreen()),
-    (Icons.bedtime_outlined, 'Uyku', () => const SleepScreen()),
-    (Icons.trending_up_rounded, 'Gelişim', () => const GrowthScreen()),
-    (Icons.photo_library_outlined, 'Anılar', () => const MomentsScreen()),
-    (Icons.vaccines_outlined, 'Aşılar', () => const VaccineScreen()),
-    (Icons.health_and_safety_outlined, 'Alerji', () => const AllergyScreen()),
-    (Icons.bar_chart_rounded, 'İstatistik', () => const StatisticsScreen()),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Kayıtlar')),
-      body: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        itemCount: _items.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, i) {
-          final (icon, title, build) = _items[i];
-          return Card(
-            child: ListTile(
-              minTileHeight: 56,
-              leading: Icon(icon),
-              title: Text(title,
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: Text(title)),
-                    body: build(),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Aile sekmesi: davet + üyeler ve ayarlar (şimdilik ayarlar ekranı).
+/// Aile sekmesi: üyeler, davet, bebek, ayarlar.
 class FamilyTab extends StatelessWidget {
   const FamilyTab({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Aile')),
-        body: const SettingsScreen(),
-      );
+  Widget build(BuildContext context) => const FamilyScreen();
 }

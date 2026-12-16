@@ -29,7 +29,10 @@ Bebek360: doğum öncesi, doğum ve doğum sonrası bebeği 360° takip eden mob
   `createdBy` + `createdByRole` (anne/baba) yazar.
 - Kurallar `firestore.rules` / `storage.rules`; yayın: `firebase deploy --only firestore:rules,storage`.
 - Kural testleri (emülatör, Java 17 gerekir): `cd test/rules && npm install && npm test`.
-  Kuralları değiştirince önce bunları çalıştır. Storage henüz kurulu değil (Blaze gerekir).
+  Kuralları değiştirince önce bunları çalıştır.
+- **Firebase planı: Spark (ücretsiz) — Ahmet'in kararı (2026-12-16).** Blaze/ödeme hesabı
+  gerektiren servis kullanılmaz: Storage kurulu değil (fotoğraf/Anılar şimdilik çalışmaz),
+  Cloud Functions yok. Fotoğraf ekranlarına gelince (adım 7) ücretsiz alternatif konuşulacak.
 
 ## Tasarım dili
 
@@ -77,12 +80,52 @@ Kurallar:
    `models/prenatal_schedule.dart` — kaynak: Sağlık Bakanlığı Doğum Öncesi Bakım Yönetim
    Rehberi (2018). Açık: "Bebeğin bu hafta" boy/kilo kartı (WHO fetal büyüme tablosu,
    Kiserud 2017, S1 Excel'den doğrulanınca), hızlı erişim (Tekme/Kasılma: adım 5).
-5. Tekme sayacı ✅ (`kick_counter_screen.dart`, `models/kick_session.dart`; kayıtlar
-   `babies/{id}/kicks`, canlı akış; kaynak ACOG PB 229 + SB rehberi). Açık: kasılma
-   zamanlayıcı; uygulama kapanırsa yarım sayım kaybolur (yerel saklama yok).
-6. Doğum modülü: hastane çantası, doğum planı, doğum bilgileri
-7. Mevcut doğum sonrası ekranlarını yeni tasarıma taşıma (günlük akış, zamanlayıcılar)
-8. Aşı takvimi, büyüme grafikleri (WHO), hatırlatmalar
+5. ✅ Tekme sayacı (`kick_counter_screen.dart`, `models/kick_session.dart`; kayıtlar
+   `babies/{id}/kicks`; kaynak ACOG PB 229 + SB rehberi) ve kasılma zamanlayıcı
+   (`contraction_timer_screen.dart`, `models/contraction.dart`; oturum
+   `babies/{id}/contractions`, her dokunuşta güncellenir, eş canlı görür; 5-1-1 ve
+   37. hafta öncesi uyarısı). Yazmalar sunucu onayı beklemez (çevrimdışı çalışsın).
+   Açık: yarım tekme sayımı uygulama kapanınca kaybolur.
+6. ✅ Doğum modülü (Bugün ekranında "Doğuma hazırlık" kartı): hastane çantası
+   (`hospital_bag_screen.dart`, `babies/{id}/bagItems`, eşler ortak işaretler), doğum planı
+   (`birth_plan_screen.dart`, `babies/{id}/plans/birth`), "Bebek doğdu"
+   (`birth_record_screen.dart` → `recordBirth`: durum doğdu + `birth` alanı + ilk büyüme
+   ölçümü). Model `models/birth_prep.dart`. Aile sekmesi `family_screen.dart` (üyeler,
+   davet, bebek, ayarlar). "Beni hatırla" yalnız e-postayı saklar (şifre saklanmaz).
+7. ✅ Doğum sonrası günlük (`baby_today_screen.dart`): özet kartları, emzirme zamanlayıcısı
+   (taraf dilimleri `segments`, taraf değiştir), uyku zamanlayıcısı, Anne/Baba etiketli canlı
+   akış, "Kayıt ekle" (emzirme/biberon/bez/uyku, geçmiş saat). Model `models/daily_log.dart`;
+   akış `BabyProvider.dayLog` (son 36 sa, 3 koleksiyon birleşik). Kayıtlar sekmesinde
+   Beslenme/Bez/Uyku → `log_history_screen.dart`. Bebek seçici `widgets/baby_switcher.dart`,
+   bebek silme (alt kayıtlarla) düzenleme ekranında. Uygulamada tıbbi eşik/norm yok.
+   Açık: seçili bebek uygulama açılınca hatırlanmıyor.
+8. ✅ Aşı takvimi (`models/vaccine_schedule.dart`, `vaccine_schedule_screen.dart`; kaynak SB
+   Ulusal Çocukluk Dönemi Aşılama Takvimi 2026, asi_karti_2026.pdf; yapılan dozlar
+   `babies/{id}/vaccineDoses/{dozId}`, eş düzeltirse `update` + `_touch`). Büyüme
+   (`data/who_growth.dart` + üretilmiş `who_growth_tables.dart`: WHO 2006 LMS 0–24 ay,
+   kilo/boy/baş, CDC kopyasından, WHO xlsx ile doğrulandı; `growth_chart_screen.dart`, fl_chart
+   3/15/50/85/97 persentil). Hatırlatmalar yerel bildirim (`models/reminders.dart` planlar,
+   `providers/reminder_provider.dart` eşitler, `services/notification_service.dart`): aşıdan
+   3 gün önce + aşı günü, gebelik kontrol döneminin ilk günü, 10:00; ayar cihaza özel
+   (Aile › Uygulama › Hatırlatmalar). Açık: 24 ay sonrası büyüme eğrisi yok; erken doğanlar
+   için düzeltilmiş yaş yok. Eski aşı/büyüme ekranları silindi.
+9. ✅ Kayıtlar sekmesi (`records_screen.dart`): bebeğin durumuna göre gruplar — gebelikte
+   Gebelik (tekme/kasılma) · Doğuma hazırlık · Sağlık · Yakında; doğumdan sonra Günlük
+   (beslenme/bez/uyku) · Sağlık (aşı/büyüme) · Rapor · Yakında. Her satırda canlı özet.
+   İstatistik (`statistics_screen.dart`) canlı `dayLog` ile 7/14/30 gün grafikleri; hesap
+   `models/log_stats.dart` (ortalamaya bugün katılmaz). `dayLog` tek dinleyicili akış:
+   bir ekranda tek StreamBuilder. Sahte Anılar/Alerji ekranları silindi (alerji ek gıda
+   takibiyle gelecek). Açık: `health_screen.dart` kullanılmayan eski sahte ekran.
+10. ✅ "Yakında" modülleri: ek gıda ve alerji (`models/food_trial.dart`,
+    `food_trials_screen.dart`; denemeler `babies/{id}/foodTrials`, alerji işareti
+    `foodAllergies/{foodKey}`; kaka/cilt/duygu işaretleri, 27 besinlik temel liste, 6 ay
+    altı bilgi kartı — SB/DSÖ), ateş/ilaç/doktor (`models/health_log.dart`,
+    `health_log_screen.dart`, `healthLogs`; değerlendirme/doz önerisi yok), anne kilo takibi
+    (gebelikte; `models/mother_weight.dart`, `mother_weight_screen.dart`, `motherWeights`;
+    hedef aralık yok). Ortak form parçaları `widgets/date_time_button.dart` (`DateTimeButton`,
+    `SelectChip`, `FormSheet`: düğme klavyenin üstünde). Kurallar genel, değişiklik gerekmedi.
+    Açık: Anılar (fotoğraf depolama kararı bekliyor), ek gıda denemelerinin takvimde
+    gösterilmesi.
 
 Değerlendirilecek fikirler (Philips Pregnancy+/Baby+ gibi uygulamalardan ilham — yalnızca
 fikir; metin, görsel ve 3D model kopyalanmaz): boyut karşılaştırması (meyve/hayvan),

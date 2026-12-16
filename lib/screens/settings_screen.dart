@@ -4,8 +4,6 @@ import '../providers/theme_provider.dart';
 import '../providers/locale_provider.dart';
 import '../theme/baby_palette.dart';
 import '../providers/auth_provider.dart';
-import '../providers/family_provider.dart';
-import 'invite_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -19,21 +17,6 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.family_restroom_outlined),
-              title: const Text('Aile ve davet'),
-              subtitle: Text(
-                context.watch<FamilyProvider>().family?.hasPartner ?? false
-                    ? 'Eşin aileye katıldı'
-                    : 'Eşini davet et',
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const InviteScreen()),
-              ),
-            ),
-          ),
           Card(
             child: ListTile(
               title: const Text('Tema'),

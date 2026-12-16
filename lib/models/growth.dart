@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'daily_log.dart';
+import 'family.dart';
+
 class Growth {
   final String id;
   final String babyId;
@@ -8,6 +11,10 @@ class Growth {
   final double? height;
   final double? headCircumference;
 
+  /// Doğum anındaki ölçüm ("Bebek doğdu" ekranından).
+  final bool atBirth;
+  final ParentRole? createdByRole;
+
   Growth({
     required this.id,
     required this.babyId,
@@ -15,6 +22,8 @@ class Growth {
     this.weight,
     this.height,
     this.headCircumference,
+    this.atBirth = false,
+    this.createdByRole,
   });
 
   Map<String, dynamic> toMap() {
@@ -33,9 +42,11 @@ class Growth {
       id: map['id'] as String,
       babyId: map['babyId'] as String,
       date: (map['date'] as Timestamp).toDate(),
-      weight: map['weight'] as double?,
-      height: map['height'] as double?,
-      headCircumference: map['headCircumference'] as double?,
+      weight: (map['weight'] as num?)?.toDouble(),
+      height: (map['height'] as num?)?.toDouble(),
+      headCircumference: (map['headCircumference'] as num?)?.toDouble(),
+      atBirth: map['atBirth'] == true,
+      createdByRole: roleFrom(map['createdByRole']),
     );
   }
 }

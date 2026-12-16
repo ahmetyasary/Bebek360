@@ -127,6 +127,60 @@ class _AddBabyScreenState extends State<AddBabyScreen> {
     if (image != null) setState(() => _selectedImage = File(image.path));
   }
 
+  Future<void> _confirmDelete() async {
+    final baby = widget.baby!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${baby.displayName} silinsin mi?'),
+        content: const Text(
+            'Bebeğin tüm kayıtları (beslenme, bez, uyku, gelişim, aşı, ek gıda, '
+            'ateş/ilaç, tekme, kasılma, anne kilosu, çanta, doğum planı) '
+            'ailenin iki üyesi için de kalıcı '
+            'olarak silinir. Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç')),
+          TextButton(
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Kalıcı olarak sil'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    final provider = context.read<BabyProvider>();
+    // Silme sürerken ekran kilitlenir (birkaç saniye sürebilir).
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 20),
+            Expanded(child: Text('Siliniyor…')),
+          ]),
+        ),
+      ),
+    );
+    try {
+      await provider.deleteBaby(baby.id);
+      nav.popUntil((r) => r.isFirst);
+      messenger.showSnackBar(const SnackBar(content: Text('Bebek silindi')));
+    } catch (_) {
+      nav.pop(); // ilerleme penceresi
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Silinemedi. Bağlantını kontrol et.')));
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_isExpected && _dueDate == null) {
@@ -194,6 +248,14 @@ class _AddBabyScreenState extends State<AddBabyScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Bebeği düzenle' : 'Bebek ekle'),
+        actions: [
+          if (_isEdit)
+            IconButton(
+              tooltip: 'Bebeği sil',
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: _confirmDelete,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Form(

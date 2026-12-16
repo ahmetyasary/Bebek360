@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
+import 'providers/reminder_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/baby_provider.dart';
@@ -59,6 +60,11 @@ class MyApp extends StatelessWidget {
               uid: family.uid,
               role: family.me?.role,
             ),
+        ),
+        // Aşı/gebelik hatırlatmaları bebek listesini ve aşı kayıtlarını izler.
+        ChangeNotifierProxyProvider<BabyProvider, ReminderProvider>(
+          create: (_) => ReminderProvider(prefs),
+          update: (_, babies, reminders) => reminders!..attach(babies),
         ),
       ],
       child: Consumer2<ThemeProvider, LocaleProvider>(

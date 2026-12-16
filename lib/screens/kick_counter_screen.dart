@@ -25,7 +25,6 @@ class KickCounterScreen extends StatefulWidget {
 class _KickCounterScreenState extends State<KickCounterScreen> {
   final _counter = KickCounter();
   Timer? _ticker;
-  bool _saving = false;
   bool _saved = false;
   late final Stream<List<KickSession>> _history;
 
@@ -81,27 +80,26 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
     });
   }
 
-  Future<void> _save({bool early = false}) async {
-    if (_saving || _saved || !_counter.isStarted) return;
-    setState(() => _saving = true);
+  /// Kaydı başlatır, sunucu onayını beklemez: Firestore yerel kopyaya hemen
+  /// yazar, çevrimdışıysa bağlantı gelince gönderir. Yalnızca kural/izin
+  /// hatası gibi kesin hatalarda geri alınır.
+  void _save({bool early = false}) {
+    if (_saved || !_counter.isStarted) return;
     final session = _counter.toSession(endedAt: early ? DateTime.now() : null);
-    try {
-      await context
-          .read<BabyProvider>()
-          .addKickSession(widget.baby.id, session);
+    setState(() => _saved = true);
+    _ticker?.cancel();
+    _ticker = null;
+    context
+        .read<BabyProvider>()
+        .addKickSession(widget.baby.id, session)
+        .catchError((Object _) {
       if (!mounted) return;
-      setState(() => _saved = true);
-      _ticker?.cancel();
-      _ticker = null;
-    } catch (e) {
-      if (!mounted) return;
+      setState(() => _saved = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('Kaydedilemedi. Bağlantını kontrol et.'),
         action: SnackBarAction(label: 'Tekrar dene', onPressed: _save),
       ));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    });
   }
 
   Future<bool> _confirmLeave() async {
@@ -128,7 +126,6 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
     if (!_counter.isStarted) return 'Hareketi hissedince dokun';
     if (_counter.isComplete) {
       final d = _minutes(_counter.elapsed(now));
-      if (_saving) return 'Kaydediliyor…';
       return _saved ? '10 hareket · $d · kaydedildi' : '10 hareket · $d';
     }
     final left = kKickTarget - _counter.count;
@@ -200,8 +197,7 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
                             ),
                           if (_counter.isStarted)
                             TextButton.icon(
-                              onPressed:
-                                  _saving ? null : () => _save(early: true),
+                              onPressed: () => _save(early: true),
                               icon: const Icon(Icons.check_rounded, size: 18),
                               label: const Text('Bitir ve kaydet'),
                             ),
@@ -599,9 +595,8 @@ class _History extends StatelessWidget {
                             style: const TextStyle(
                                 fontSize: 14, fontWeight: FontWeight.w700),
                           ),
-                          const Spacer(),
-                          Flexible(
-                            flex: 3,
+                          const SizedBox(width: 12),
+                          Expanded(
                             child: Text(
                               [
                                 '${s.count} hareket',

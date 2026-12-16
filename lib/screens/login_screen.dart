@@ -19,6 +19,31 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isPasswordVisible = false;
 
   @override
+  void initState() {
+    super.initState();
+    final email = context.read<AuthProvider>().rememberedEmail;
+    if (email != null) _emailController.text = email;
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    if (email.isEmpty || !email.contains('@')) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Önce e-posta adresini yaz, sonra tekrar dokun')));
+      return;
+    }
+    try {
+      await context.read<AuthProvider>().resetPassword(email);
+      messenger.showSnackBar(SnackBar(
+          content: Text('Şifre sıfırlama bağlantısı $email adresine '
+              'gönderildi (kayıtlıysa)')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(authErrorMessage(e))));
+    }
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
@@ -171,9 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const Text('Beni Hatırla'),
                               const Spacer(),
                               TextButton(
-                                onPressed: () {
-                                  // Şifremi unuttum
-                                },
+                                onPressed: _forgotPassword,
                                 child: const Text('Şifremi Unuttum'),
                               ),
                             ],

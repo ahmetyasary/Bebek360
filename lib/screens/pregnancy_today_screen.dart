@@ -4,14 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/baby.dart';
+import '../models/birth_prep.dart';
 import '../models/family.dart';
 import '../models/pregnancy.dart';
 import '../models/prenatal_schedule.dart';
+import '../providers/baby_provider.dart';
 import '../providers/family_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/baby_switcher.dart';
+import '../widgets/stagger_in.dart';
 import '../theme/baby_palette.dart';
 import 'add_baby_screen.dart';
+import 'birth_plan_screen.dart';
+import 'birth_record_screen.dart';
+import 'hospital_bag_screen.dart';
 import 'invite_screen.dart';
+import 'contraction_timer_screen.dart';
 import 'kick_counter_screen.dart';
 
 /// Tasarımdaki "Gebelik · Bugün": hafta halkası, kalan gün, yaklaşan kontrol.
@@ -46,6 +54,7 @@ class PregnancyTodayScreen extends StatelessWidget {
               : 'Tahmini doğum tarihi geçti. Hekiminizle görüşün ve doğum '
                   'olduysa bebeği "Doğdu" olarak güncelleyin.',
         ),
+      _BirthPrepCard(baby: baby),
       Padding(
         padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
         child: Text(
@@ -66,7 +75,7 @@ class PregnancyTodayScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
             for (var i = 0; i < cards.length; i++)
-              _StaggerIn(
+              StaggerIn(
                 index: i,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 16),
@@ -76,31 +85,6 @@ class PregnancyTodayScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Kartlar 40 ms arayla aşağıdan süzülerek gelir (AppMotion.stagger).
-class _StaggerIn extends StatelessWidget {
-  final int index;
-  final Widget child;
-  const _StaggerIn({required this.index, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final total = AppMotion.medium + AppMotion.stagger * index;
-    final start = (AppMotion.stagger * index).inMilliseconds /
-        total.inMilliseconds.clamp(1, 1 << 30);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: total,
-      curve: Interval(start, 1, curve: AppMotion.curve),
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child:
-            Transform.translate(offset: Offset(0, 12 * (1 - t)), child: child),
-      ),
-      child: child,
     );
   }
 }
@@ -156,6 +140,12 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        if (context.watch<BabyProvider>().babies.length > 1)
+          IconButton(
+            tooltip: 'Bebek seç',
+            icon: const Icon(Icons.swap_horiz_rounded),
+            onPressed: () => showBabyPicker(context, baby),
+          ),
         _MemberStack(members: members),
         const SizedBox(width: 4),
         IconButton(
@@ -507,6 +497,12 @@ class _QuickActions extends StatelessWidget {
         () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => KickCounterScreen(baby: baby))),
       ),
+      (
+        Icons.timer_outlined,
+        'Kasılma',
+        () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ContractionTimerScreen(baby: baby))),
+      ),
     ];
     return Row(
       children: [
@@ -514,7 +510,7 @@ class _QuickActions extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
-              label: '$label sayacı',
+              label: label,
               excludeSemantics: true,
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
@@ -545,6 +541,109 @@ class _QuickActions extends StatelessWidget {
         // Kasılma / Kilo / Not gelince yer tutsun diye 4 sütun.
         for (var i = items.length; i < 4; i++) const Spacer(),
       ],
+    );
+  }
+}
+
+/// Doğuma hazırlık: hastane çantası, doğum planı, "bebek doğdu".
+class _BirthPrepCard extends StatefulWidget {
+  final Baby baby;
+  const _BirthPrepCard({required this.baby});
+
+  @override
+  State<_BirthPrepCard> createState() => _BirthPrepCardState();
+}
+
+class _BirthPrepCardState extends State<_BirthPrepCard> {
+  late final Stream<List<BagItem>> _bag;
+  late final Stream<(BirthPlan, bool)> _plan;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = context.read<BabyProvider>();
+    _bag = p.bagItems(widget.baby.id);
+    _plan = p.birthPlan(widget.baby.id);
+  }
+
+  void _open(Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.baby;
+    Widget row({
+      required IconData icon,
+      required String title,
+      required Widget subtitle,
+      required VoidCallback onTap,
+    }) =>
+        ListTile(
+          minTileHeight: 60,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          leading: Icon(icon, color: palette.deep),
+          title: Text(title,
+              style:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          subtitle: subtitle,
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: onTap,
+        );
+
+    return _Card(
+      radius: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'DOĞUMA HAZIRLIK',
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+                color: AppColors.muted),
+          ),
+          const SizedBox(height: 4),
+          row(
+            icon: Icons.luggage_outlined,
+            title: 'Hastane çantası',
+            subtitle: StreamBuilder<List<BagItem>>(
+              stream: _bag,
+              builder: (_, s) {
+                final items = s.data;
+                if (items == null) return const Text('…');
+                if (items.isEmpty) return const Text('Liste oluştur');
+                final done = items.where((i) => i.checked).length;
+                return Text('$done / ${items.length} hazır');
+              },
+            ),
+            onTap: () => _open(HospitalBagScreen(baby: widget.baby)),
+          ),
+          row(
+            icon: Icons.assignment_outlined,
+            title: 'Doğum planı',
+            subtitle: StreamBuilder<(BirthPlan, bool)>(
+              stream: _plan,
+              builder: (_, s) {
+                final plan = s.data?.$1;
+                if (plan == null) return const Text('…');
+                return Text(plan.isEmpty
+                    ? 'Tercihlerini not et'
+                    : plan.hospital.isEmpty
+                        ? 'Kaydedildi'
+                        : plan.hospital);
+              },
+            ),
+            onTap: () => _open(BirthPlanScreen(baby: widget.baby)),
+          ),
+          row(
+            icon: Icons.child_care_outlined,
+            title: 'Bebek doğdu',
+            subtitle: const Text('Doğum bilgilerini gir, takibe geç'),
+            onTap: () => _open(BirthRecordScreen(baby: widget.baby)),
+          ),
+        ],
+      ),
     );
   }
 }

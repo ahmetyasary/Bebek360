@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'daily_log.dart';
+import 'family.dart';
+
 class Sleep {
   final String id;
   final String babyId;
@@ -7,13 +10,21 @@ class Sleep {
   final DateTime? endTime;
   final String? note;
 
+  /// Kaydı giren (Anne/Baba); eski kayıtlarda yok.
+  final ParentRole? createdByRole;
+
   const Sleep({
     required this.id,
     required this.babyId,
     required this.startTime,
     this.endTime,
     this.note,
+    this.createdByRole,
   });
+
+  bool get isActive => endTime == null;
+
+  Duration duration(DateTime now) => (endTime ?? now).difference(startTime);
 
   factory Sleep.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -23,6 +34,7 @@ class Sleep {
       startTime: (data['startTime'] as Timestamp).toDate(),
       endTime: (data['endTime'] as Timestamp?)?.toDate(),
       note: data['note'] as String?,
+      createdByRole: roleFrom(data['createdByRole']),
     );
   }
 
@@ -33,6 +45,7 @@ class Sleep {
       startTime: (map['startTime'] as Timestamp).toDate(),
       endTime: (map['endTime'] as Timestamp?)?.toDate(),
       note: map['note'] as String?,
+      createdByRole: roleFrom(map['createdByRole']),
     );
   }
 
@@ -59,6 +72,7 @@ class Sleep {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       note: note ?? this.note,
+      createdByRole: createdByRole,
     );
   }
 }
