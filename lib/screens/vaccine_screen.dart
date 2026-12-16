@@ -61,7 +61,6 @@ class _VaccineScreenState extends State<VaccineScreen> {
       if (baby != null) {
         try {
           await babyProvider.addVaccine(
-            'USER_ID', // TODO: Get actual user ID
             baby.id,
             _nameController.text.trim(),
             _selectedDate,
@@ -107,7 +106,6 @@ class _VaccineScreenState extends State<VaccineScreen> {
         );
 
         await babyProvider.updateVaccine(
-          'USER_ID', // TODO: Get actual user ID
           baby.id,
           updatedVaccine,
         );
@@ -134,7 +132,6 @@ class _VaccineScreenState extends State<VaccineScreen> {
     if (baby != null) {
       try {
         await babyProvider.deleteVaccine(
-          'USER_ID', // TODO: Get actual user ID
           baby.id,
           vaccineId,
         );

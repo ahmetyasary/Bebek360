@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/auth_provider.dart';
-import 'home_screen.dart';
+import '../utils/auth_errors.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -33,20 +33,21 @@ class _LoginScreenState extends State<LoginScreen> {
           _emailController.text.trim(),
           _passwordController.text.trim(),
         );
+        // RootGate oturum değişimini dinler ve sıradaki ekrana geçer;
+        // kayıt ekranı üstte açıksa kapat.
         if (mounted && authProvider.isLoggedIn) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
-          );
+          Navigator.of(context).popUntil((route) => route.isFirst);
         }
       } catch (e) {
         if (mounted) {
+          final scheme = Theme.of(context).colorScheme;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Giriş başarısız: ${e.toString()}',
-                style: const TextStyle(color: Colors.white),
+                authErrorMessage(e),
+                style: TextStyle(color: scheme.onError),
               ),
-              backgroundColor: Colors.red,
+              backgroundColor: scheme.error,
             ),
           );
         }

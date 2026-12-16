@@ -49,5 +49,26 @@
     "privacy": "Privacy",
     "help": "Help",
     "logout": "Logout"
+  },
+  "baby_form": {
+    "title_add": "Add baby",
+    "title_edit": "Edit baby",
+    "status": "Status",
+    "status_expected": "Expecting",
+    "status_born": "Born",
+    "name": "Baby's name",
+    "name_optional": "Baby's name (optional)",
+    "gender": "Sex",
+    "gender_unknown": "Surprise",
+    "gender_girl": "Girl",
+    "gender_boy": "Boy",
+    "gender_hint": "The app colours follow this choice.",
+    "last_period": "First day of last period",
+    "due_date": "Due date",
+    "due_date_hint": "If your doctor gave a different date from the ultrasound, enter that.",
+    "birth_date": "Date of birth",
+    "week_day": "Week {}, day {}",
+    "trimester": "Trimester {}",
+    "days_to_due": "{} days to go"
   }
-} 
+}

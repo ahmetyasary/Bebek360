@@ -6,9 +6,10 @@ import 'firebase_options.dart';
 import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/baby_provider.dart';
-import 'screens/splash_screen.dart';
+import 'providers/auth_provider.dart';
+import 'providers/family_provider.dart';
+import 'screens/root_gate.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,15 +18,8 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    print('Firebase başarıyla başlatıldı');
-
-    // Firestore bağlantısını test et
-    final firestore = FirebaseFirestore.instance;
-    await firestore.collection('test').doc('connection').set(
-        {'timestamp': FieldValue.serverTimestamp(), 'status': 'connected'});
-    print('Firestore bağlantısı başarılı!');
   } catch (e) {
-    print('Firebase hatası: $e');
+    debugPrint('Firebase hatası: $e');
   }
 
   final prefs = await SharedPreferences.getInstance();
@@ -51,7 +45,20 @@ class MyApp extends StatelessWidget {
           create: (_) => LocaleProvider(prefs),
         ),
         ChangeNotifierProvider(
+          create: (_) => AuthProvider(prefs),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => FamilyProvider(),
+        ),
+        // Aile / kullanıcı değişince bebek verisini o aileye bağla.
+        ChangeNotifierProxyProvider<FamilyProvider, BabyProvider>(
           create: (_) => BabyProvider(),
+          update: (_, family, babies) => babies!
+            ..bind(
+              familyId: family.familyId,
+              uid: family.uid,
+              role: family.me?.role,
+            ),
         ),
       ],
       child: Consumer2<ThemeProvider, LocaleProvider>(
@@ -68,7 +75,7 @@ class MyApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            home: const SplashScreen(),
+            home: const RootGate(),
           );
         },
       ),
