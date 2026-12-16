@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/baby.dart';
 import '../models/birth_prep.dart';
@@ -93,7 +94,34 @@ class BabyProvider with ChangeNotifier {
   void selectBaby(String? babyId) {
     _selectedBaby =
         babyId == null ? null : _babies.firstWhere((baby) => baby.id == babyId);
+    _rememberSelection();
     notifyListeners();
+  }
+
+  /// Seçili bebek cihazda aileye özel saklanır; uygulama açılınca geri gelir.
+  String get _selectionKey => 'selectedBaby.$_familyId';
+
+  Future<void> _rememberSelection() async {
+    if (_familyId == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final id = _selectedBaby?.id;
+      if (id == null) {
+        await prefs.remove(_selectionKey);
+      } else {
+        await prefs.setString(_selectionKey, id);
+      }
+    } catch (_) {
+      // Tercih yazılamazsa yalnızca hatırlanmaz; akış bozulmaz.
+    }
+  }
+
+  Future<String?> _savedSelection() async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(_selectionKey);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> loadBabies() async {
@@ -103,6 +131,7 @@ class BabyProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      final saved = _selectedBaby?.id ?? await _savedSelection();
       final snap = await _babiesRef.get();
       final loaded = await Future.wait(snap.docs.map((doc) async {
         final baby = Baby.fromMap({...doc.data(), 'id': doc.id});
@@ -114,7 +143,7 @@ class BabyProvider with ChangeNotifier {
       _babies = loaded;
       _selectedBaby = _babies.isEmpty
           ? null
-          : _babies.firstWhere((b) => b.id == _selectedBaby?.id,
+          : _babies.firstWhere((b) => b.id == saved,
               orElse: () => _babies.first);
     } finally {
       _loading = false;
@@ -163,6 +192,7 @@ class BabyProvider with ChangeNotifier {
     await docRef.set(_stamp(baby.toMap()));
     _babies.add(baby);
     _selectedBaby = baby; // yeni eklenen bebeğe geç
+    _rememberSelection();
     notifyListeners();
     return baby;
   }
@@ -219,6 +249,7 @@ class BabyProvider with ChangeNotifier {
     _babies.removeWhere((baby) => baby.id == babyId);
     if (_selectedBaby?.id == babyId) {
       _selectedBaby = _babies.isNotEmpty ? _babies.first : null;
+      _rememberSelection();
     }
     notifyListeners();
   }
@@ -550,6 +581,7 @@ class BabyProvider with ChangeNotifier {
     if (!exists) return ref.set(_stamp(record.toMap()));
     return ref.update(_touch({
       'note': FieldValue.delete(),
+      'reactions': FieldValue.delete(),
       ...record.toMap(),
     }));
   }

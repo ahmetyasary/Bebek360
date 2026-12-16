@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_errors.dart';
 import 'signup_screen.dart';
@@ -105,21 +104,21 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      Icons.child_care,
-                      size: 80,
-                      color: Colors.white.withOpacity(0.9),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Bebek360',
-                      style: GoogleFonts.nunito(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                    // Logo (adı içinde); beyaz zeminli, yuvarlak köşeli kart.
+                    Semantics(
+                      label: 'Bebek360',
+                      image: true,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(28),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          width: 168,
+                          height: 168,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 28),
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(

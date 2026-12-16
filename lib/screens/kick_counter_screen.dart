@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/baby.dart';
 import '../models/family.dart';
@@ -23,7 +24,7 @@ class KickCounterScreen extends StatefulWidget {
 }
 
 class _KickCounterScreenState extends State<KickCounterScreen> {
-  final _counter = KickCounter();
+  KickCounter _counter = KickCounter();
   Timer? _ticker;
   bool _saved = false;
   late final Stream<List<KickSession>> _history;
@@ -32,6 +33,34 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
   void initState() {
     super.initState();
     _history = context.read<BabyProvider>().kickSessions(widget.baby.id);
+    _restoreDraft();
+  }
+
+  // ---- Yarım sayım: uygulama kapansa da cihazda kalır ----
+
+  String get _draftKey => 'kickDraft.${widget.baby.id}';
+
+  Future<void> _restoreDraft() async {
+    final prefs = await SharedPreferences.getInstance();
+    final kicks = decodeKickDraft(prefs.getString(_draftKey), DateTime.now());
+    if (kicks == null) {
+      await prefs.remove(_draftKey);
+      return;
+    }
+    if (!mounted || _counter.isStarted) return;
+    setState(() => _counter = KickCounter.from(kicks));
+    _startTicker();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Yarım kalan sayımdan devam: ${kicks.length} hareket')));
+  }
+
+  Future<void> _storeDraft() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_counter.isStarted && !_saved && !_counter.isComplete) {
+      await prefs.setString(_draftKey, encodeKickDraft(_counter.kicks));
+    } else {
+      await prefs.remove(_draftKey);
+    }
   }
 
   @override
@@ -39,9 +68,6 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
     _ticker?.cancel();
     super.dispose();
   }
-
-  /// Kaydedilmemiş sayım var mı (geri çıkarken sorulur).
-  bool get _dirty => _counter.isStarted && !_saved;
 
   void _startTicker() {
     _ticker ??= Timer.periodic(const Duration(seconds: 15), (_) {
@@ -62,12 +88,14 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
       HapticFeedback.lightImpact();
     }
     setState(() {});
+    _storeDraft();
   }
 
   void _undo() {
     if (_saved || !_counter.isStarted) return;
     HapticFeedback.selectionClick();
     setState(_counter.undo);
+    _storeDraft();
   }
 
   void _reset() {
@@ -78,6 +106,7 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
       _counter.reset();
       _saved = false;
     });
+    _storeDraft();
   }
 
   /// Kaydı başlatır, sunucu onayını beklemez: Firestore yerel kopyaya hemen
@@ -87,6 +116,7 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
     if (_saved || !_counter.isStarted) return;
     final session = _counter.toSession(endedAt: early ? DateTime.now() : null);
     setState(() => _saved = true);
+    _storeDraft();
     _ticker?.cancel();
     _ticker = null;
     context
@@ -95,31 +125,12 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
         .catchError((Object _) {
       if (!mounted) return;
       setState(() => _saved = false);
+      _storeDraft();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('Kaydedilemedi. Bağlantını kontrol et.'),
         action: SnackBarAction(label: 'Tekrar dene', onPressed: _save),
       ));
     });
-  }
-
-  Future<bool> _confirmLeave() async {
-    final r = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sayım kaydedilmedi'),
-        content: Text(
-            '${_counter.count} hareket saydın. Çıkarsan bu sayım kaybolacak.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Devam et')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Çık')),
-        ],
-      ),
-    );
-    return r ?? false;
   }
 
   String _status(DateTime now) {
@@ -142,142 +153,134 @@ class _KickCounterScreenState extends State<KickCounterScreen> {
     final elapsed = _counter.elapsed(now);
     final overdue = _counter.isOverdue(now);
 
-    return PopScope(
-      canPop: !_dirty,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        final nav = Navigator.of(context);
-        if (await _confirmLeave() && mounted) nav.pop();
-      },
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Tekme sayacı')),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-          children: [
-            Text(
-              'Bebeğin en hareketli olduğu saatte sakin bir yerde otur ya da '
-              'yan yat; her hareketi bir kez dokunarak kaydet.',
-              style: text.bodyMedium
-                  ?.copyWith(height: 1.45, color: scheme.onSurfaceVariant),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tekme sayacı')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+        children: [
+          Text(
+            'Bebeğin en hareketli olduğu saatte sakin bir yerde otur ya da '
+            'yan yat; her hareketi bir kez dokunarak kaydet.',
+            style: text.bodyMedium
+                ?.copyWith(height: 1.45, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 20),
+          Center(
+            child: _KickRing(
+              count: _counter.count,
+              onTap: _kick,
+              done: _counter.isComplete,
             ),
-            const SizedBox(height: 20),
-            Center(
-              child: _KickRing(
-                count: _counter.count,
-                onTap: _kick,
-                done: _counter.isComplete,
-              ),
+          ),
+          const SizedBox(height: 14),
+          AnimatedSwitcher(
+            duration: AppMotion.medium,
+            child: Text(
+              _status(now),
+              key: ValueKey(_status(now)),
+              textAlign: TextAlign.center,
+              style: text.titleSmall?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _saved ? AppColors.sage : null),
             ),
-            const SizedBox(height: 14),
-            AnimatedSwitcher(
-              duration: AppMotion.medium,
-              child: Text(
-                _status(now),
-                key: ValueKey(_status(now)),
-                textAlign: TextAlign.center,
-                style: text.titleSmall?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: _saved ? AppColors.sage : null),
-              ),
+          ),
+          SizedBox(
+            height: 48,
+            child: Center(
+              child: _counter.isComplete
+                  ? null
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_counter.isStarted)
+                          TextButton.icon(
+                            onPressed: _undo,
+                            icon: const Icon(Icons.undo_rounded, size: 18),
+                            label: const Text('Geri al'),
+                          ),
+                        if (_counter.isStarted)
+                          TextButton.icon(
+                            onPressed: () => _save(early: true),
+                            icon: const Icon(Icons.check_rounded, size: 18),
+                            label: const Text('Bitir ve kaydet'),
+                          ),
+                      ],
+                    ),
             ),
-            SizedBox(
-              height: 48,
-              child: Center(
-                child: _counter.isComplete
-                    ? null
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (_counter.isStarted)
-                            TextButton.icon(
-                              onPressed: _undo,
-                              icon: const Icon(Icons.undo_rounded, size: 18),
-                              label: const Text('Geri al'),
-                            ),
-                          if (_counter.isStarted)
-                            TextButton.icon(
-                              onPressed: () => _save(early: true),
-                              icon: const Icon(Icons.check_rounded, size: 18),
-                              label: const Text('Bitir ve kaydet'),
-                            ),
-                        ],
-                      ),
-              ),
+          ),
+          if (overdue) ...[
+            const _Warning(
+              text: '2 saat içinde 10 hareket sayılmadı. Hareketlerde '
+                  'azalma hissediyorsan beklemeden doktoruna ya da '
+                  'hastaneye başvur.',
             ),
-            if (overdue) ...[
-              const _Warning(
-                text: '2 saat içinde 10 hareket sayılmadı. Hareketlerde '
-                    'azalma hissediyorsan beklemeden doktoruna ya da '
-                    'hastaneye başvur.',
-              ),
-              const SizedBox(height: 12),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: _Stat(
-                    label: 'Başlangıç',
-                    value: start == null
-                        ? '—'
-                        : TimeOfDay.fromDateTime(start).format(context),
-                  ),
+            const SizedBox(height: 12),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: _Stat(
+                  label: 'Başlangıç',
+                  value: start == null
+                      ? '—'
+                      : TimeOfDay.fromDateTime(start).format(context),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _Stat(
-                    label: 'Geçen süre',
-                    value: start == null ? '—' : _minutes(elapsed),
-                  ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _Stat(
+                  label: 'Geçen süre',
+                  value: start == null ? '—' : _minutes(elapsed),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Material(
-                    color: scheme.surface,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Material(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(18),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: _counter.isStarted ? _reset : null,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _saved ? 'Yeni sayım' : 'Sıfırla',
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.muted),
-                            ),
-                            const SizedBox(height: 2),
-                            Icon(Icons.refresh_rounded,
-                                size: 26,
-                                color: _counter.isStarted
-                                    ? palette.deep
-                                    : scheme.outline),
-                          ],
-                        ),
+                    onTap: _counter.isStarted ? _reset : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _saved ? 'Yeni sayım' : 'Sıfırla',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.muted),
+                          ),
+                          const SizedBox(height: 2),
+                          Icon(Icons.refresh_rounded,
+                              size: 26,
+                              color: _counter.isStarted
+                                  ? palette.deep
+                                  : scheme.outline),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _History(stream: _history, babyId: widget.baby.id),
-            const SizedBox(height: 16),
-            Text(
-              'Hareketlerde belirgin azalma fark edersen beklemeden doktoruna '
-              'ya da hastaneye başvur. Kaynak: $kKickSource.',
-              style: text.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  height: 1.4,
-                  color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _History(stream: _history, babyId: widget.baby.id),
+          const SizedBox(height: 16),
+          Text(
+            'Hareketlerde belirgin azalma fark edersen beklemeden doktoruna '
+            'ya da hastaneye başvur. Kaynak: $kKickSource.',
+            style: text.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+                color: scheme.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }

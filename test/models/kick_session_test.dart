@@ -55,4 +55,25 @@ void main() {
     expect(s.reachedTarget, isTrue);
     expect(s.toMap()['count'], 10);
   });
+
+  group('yarım sayım', () {
+    test('kaydedilip geri okunur', () {
+      final kicks = [at(0), at(4), at(9)];
+      final back = decodeKickDraft(encodeKickDraft(kicks), at(30));
+      expect(back, kicks);
+      expect(KickCounter.from(back!).count, 3);
+    });
+
+    test('eski, tamamlanmış ya da bozuk taslak yok sayılır', () {
+      final raw = encodeKickDraft([at(0), at(5)]);
+      expect(decodeKickDraft(raw, at(13 * 60)), isNull);
+      expect(
+          decodeKickDraft(
+              encodeKickDraft([for (var i = 0; i < 10; i++) at(i)]), at(20)),
+          isNull);
+      expect(decodeKickDraft('abc', at(1)), isNull);
+      expect(decodeKickDraft('', at(1)), isNull);
+      expect(decodeKickDraft(null, at(1)), isNull);
+    });
+  });
 }

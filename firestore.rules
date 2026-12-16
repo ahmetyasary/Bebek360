@@ -36,6 +36,21 @@ service cloud.firestore {
         && m.displayName.size() > 0 && m.displayName.size() <= 60;
     }
 
+    // Üye çıkarma: tam olarak bir üye silinir; kurucu çıkarılamaz.
+    // Kurucu diğer üyeyi çıkarabilir, kurucu olmayan üye yalnızca kendisi
+    // ayrılabilir.
+    function validRemoval(before, after) {
+      let gone = before.members.keys().toSet()
+        .difference(after.members.keys().toSet());
+      // Silinen tek anahtar dışında üye kayıtlarında değişiklik yok.
+      return gone.size() == 1
+        && before.members.diff(after.members).affectedKeys() == gone
+        && before.memberIds.toSet().hasAll(gone)
+        && !after.memberIds.toSet().hasAny(gone)
+        && !(before.createdBy in gone)
+        && (gone.hasOnly([request.auth.uid]) || request.auth.uid == before.createdBy);
+    }
+
     match /families/{familyId} {
       // Üyeler okur. Sorgu (memberIds array-contains uid) bu kuralla geçer.
       allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
@@ -48,7 +63,7 @@ service cloud.firestore {
         && validMember(request.resource.data.members[request.auth.uid]);
 
       // Üyeler aileyi güncelleyebilir ama üye listesine dokunamaz
-      // (üye çıkarma ileride ayrı bir akış/Cloud Function ile).
+      // (üye çıkarma aşağıdaki ayrı kuralla).
       allow update: if isMemberOf(resource)
         && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['memberIds', 'members', 'createdBy', 'createdAt']);
@@ -66,6 +81,18 @@ service cloud.firestore {
               .hasOnly([request.auth.uid])
         && validMember(request.resource.data.members[request.auth.uid])
         && validInvite(request.resource.data.joinCode, familyId);
+
+      // Üye çıkarma / aileden ayrılma (validRemoval). Aktif davet kodu aynı
+      // yazımda silinebilir (çıkarılan kişi eski kodla dönemesin) ama
+      // değiştirilemez.
+      allow update: if isMemberOf(resource)
+        && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['memberIds', 'members', 'activeInviteCode'])
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+        && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+        && request.resource.data.get('activeInviteCode', null) in
+              [null, resource.data.get('activeInviteCode', null)]
+        && validRemoval(resource.data, request.resource.data);
 
       allow delete: if false;
 
@@ -94,6 +121,22 @@ service cloud.firestore {
         && request.resource.data.expiresAt <= request.time + duration.value(8, 'd');
       allow delete: if signedIn() && isMember(resource.data.familyId);
       allow update: if false;
+    }
+
+    // Hata bildirimi / öneri: giriş yapan yazar, kimse okuyamaz (konsoldan
+    // bakılır). Alanlar ve uzunluk sınırlı.
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly(['createdBy', 'familyId',
+              'kind', 'text', 'appVersion', 'device', 'createdAt'])
+        && request.resource.data.kind in ['bug', 'idea']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 10
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.get('device', '').size() <= 200
+        && request.resource.data.appVersion.size() <= 40;
+      allow read, update, delete: if false;
     }
 
     // Eski yapı (users/{uid}/babies/...) ve diğer her şey kapalı.

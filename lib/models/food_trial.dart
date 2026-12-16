@@ -235,3 +235,32 @@ List<FoodSummary> summarizeFoods(
   final common = kCommonFoodList.map(foodKey).toSet();
   return (tried: common.intersection(keys).length, total: common.length);
 }
+
+/// Takvimde bir günün ek gıda denemeleri. [dayNo]: o besinin kaçıncı
+/// farklı günü (kurulum.md: "elma tadımında 2. gün").
+class FoodDayItem {
+  final FoodTrial trial;
+  final int dayNo;
+  const FoodDayItem(this.trial, this.dayNo);
+}
+
+class FoodDay {
+  final DateTime day;
+  final List<FoodDayItem> items;
+  const FoodDay(this.day, this.items);
+}
+
+/// Denemeleri güne göre gruplar; yeni gün önce, gün içinde saat sırası.
+List<FoodDay> foodCalendar(List<FoodTrial> trials) {
+  DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
+  final sorted = [...trials]..sort((a, b) => a.time.compareTo(b.time));
+  final seenDays = <String, Set<DateTime>>{};
+  final byDay = <DateTime, List<FoodDayItem>>{};
+  for (final t in sorted) {
+    final d = dayOf(t.time);
+    final days = seenDays.putIfAbsent(foodKey(t.food), () => {})..add(d);
+    byDay.putIfAbsent(d, () => []).add(FoodDayItem(t, days.length));
+  }
+  final keys = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+  return [for (final k in keys) FoodDay(k, byDay[k]!)];
+}

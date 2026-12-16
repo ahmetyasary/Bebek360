@@ -42,4 +42,22 @@ void main() {
     expect(doseStatus(dose('kpa-2'), birth, null, today), DoseStatus.upcoming);
     expect(doseStatus(dose('hepb-1'), birth, null, today), DoseStatus.overdue);
   });
+
+  test('aşı sonrası belirtiler kaydedilir ve geri okunur', () {
+    final rec = DoseRecord(
+      doseId: 'hepb-1',
+      doneDate: DateTime(2026, 12, 5),
+      reactions: {VaccineReaction.fussy, VaccineReaction.fever},
+    );
+    final map = rec.toMap();
+    expect(map['reactions'], ['fever', 'fussy']);
+    final back = DoseRecord.fromMap('hepb-1', map);
+    expect(back.reactions, rec.reactions);
+    expect(back.reactionsLine, 'Ateş, Huzursuzluk');
+    expect(
+        DoseRecord(doseId: 'x', doneDate: DateTime(2026))
+            .toMap()
+            .containsKey('reactions'),
+        isFalse);
+  });
 }
