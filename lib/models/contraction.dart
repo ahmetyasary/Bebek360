@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'family.dart';
 
@@ -33,13 +33,13 @@ class Contraction {
   Duration? get duration => end?.difference(start);
 
   Map<String, dynamic> toMap() => {
-        'start': Timestamp.fromDate(start),
-        'end': end == null ? null : Timestamp.fromDate(end!),
+        'start': iso(start),
+        'end': isoOrNull(end),
       };
 
   factory Contraction.fromMap(Map<String, dynamic> m) => Contraction(
-        (m['start'] as Timestamp).toDate(),
-        (m['end'] as Timestamp?)?.toDate(),
+        tsReq(m['start']),
+        ts(m['end']),
       );
 }
 
@@ -155,19 +155,15 @@ class ContractionSession {
 
   bool get isActive => endedAt == null;
 
-  factory ContractionSession.fromFirestore(
-      DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data()!;
-    final role = d['createdByRole'] as String?;
-    return ContractionSession(
-      id: doc.id,
-      startedAt: (d['startedAt'] as Timestamp).toDate(),
-      endedAt: (d['endedAt'] as Timestamp?)?.toDate(),
-      contractions: [
-        for (final c in (d['contractions'] as List? ?? const []))
-          Contraction.fromMap(Map<String, dynamic>.from(c as Map)),
-      ],
-      createdByRole: ParentRole.values.where((r) => r.name == role).firstOrNull,
-    );
-  }
+  /// Tablo: contractions
+  factory ContractionSession.fromMap(Row d) => ContractionSession(
+        id: d['id'] as String,
+        startedAt: tsReq(d['started_at']),
+        endedAt: ts(d['ended_at']),
+        contractions: [
+          for (final c in (d['contractions'] as List? ?? const []))
+            Contraction.fromMap(Map<String, dynamic>.from(c as Map)),
+        ],
+        createdByRole: enumOrNull(ParentRole.values, d['created_by_role']),
+      );
 }

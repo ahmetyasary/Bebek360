@@ -1,8 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
+import '../data/row.dart';
 import 'daily_log.dart';
 import 'family.dart';
 
+/// Tablo: sleeps
 class Sleep {
   final String id;
   final String babyId;
@@ -10,7 +10,7 @@ class Sleep {
   final DateTime? endTime;
   final String? note;
 
-  /// Kaydı giren (Anne/Baba); eski kayıtlarda yok.
+  /// Kaydı giren (Anne/Baba).
   final ParentRole? createdByRole;
 
   const Sleep({
@@ -26,53 +26,20 @@ class Sleep {
 
   Duration duration(DateTime now) => (endTime ?? now).difference(startTime);
 
-  factory Sleep.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return Sleep(
-      id: doc.id,
-      babyId: data['babyId'] as String,
-      startTime: (data['startTime'] as Timestamp).toDate(),
-      endTime: (data['endTime'] as Timestamp?)?.toDate(),
-      note: data['note'] as String?,
-      createdByRole: roleFrom(data['createdByRole']),
-    );
-  }
+  factory Sleep.fromMap(Row m) => Sleep(
+        id: m['id'] as String,
+        babyId: m['baby_id'] as String,
+        startTime: tsReq(m['start_time']),
+        endTime: ts(m['end_time']),
+        note: m['note'] as String?,
+        createdByRole: roleFrom(m['created_by_role']),
+      );
 
-  factory Sleep.fromMap(Map<String, dynamic> map) {
-    return Sleep(
-      id: map['id'] as String,
-      babyId: map['babyId'] as String,
-      startTime: (map['startTime'] as Timestamp).toDate(),
-      endTime: (map['endTime'] as Timestamp?)?.toDate(),
-      note: map['note'] as String?,
-      createdByRole: roleFrom(map['createdByRole']),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'babyId': babyId,
-      'startTime': Timestamp.fromDate(startTime),
-      'endTime': endTime != null ? Timestamp.fromDate(endTime!) : null,
-      'note': note,
-    };
-  }
-
-  Sleep copyWith({
-    String? id,
-    String? babyId,
-    DateTime? startTime,
-    DateTime? endTime,
-    String? note,
-  }) {
-    return Sleep(
-      id: id ?? this.id,
-      babyId: babyId ?? this.babyId,
-      startTime: startTime ?? this.startTime,
-      endTime: endTime ?? this.endTime,
-      note: note ?? this.note,
-      createdByRole: createdByRole,
-    );
-  }
+  Row toMap() => {
+        'id': id,
+        'baby_id': babyId,
+        'start_time': iso(startTime),
+        'end_time': isoOrNull(endTime),
+        'note': note,
+      };
 }

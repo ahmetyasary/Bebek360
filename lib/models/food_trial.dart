@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'family.dart';
 
@@ -135,7 +135,7 @@ class FoodTrial {
   factory FoodTrial.fromMap(String id, Map<String, dynamic> d) => FoodTrial(
         id: id,
         food: d['food'] as String? ?? '',
-        time: (d['time'] as Timestamp).toDate(),
+        time: tsReq(d['time']),
         stool: {
           for (final s in (d['stool'] as List? ?? const []))
             if (_byName(StoolSign.values, s) case final v?) v,
@@ -146,17 +146,17 @@ class FoodTrial {
         },
         mood: _byName(MoodSign.values, d['mood']),
         note: d['note'] as String?,
-        createdByRole: _byName(ParentRole.values, d['createdByRole']),
+        createdByRole: _byName(ParentRole.values, d['created_by_role']),
       );
 
   Map<String, dynamic> toMap() => {
         'food': food,
-        'foodKey': key,
-        'time': Timestamp.fromDate(time),
+        'food_key': key,
+        'time': iso(time),
         'stool': [for (final s in stool) s.name],
         'skin': [for (final s in skin) s.name],
         'mood': mood?.name,
-        if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
+        'note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
       };
 }
 

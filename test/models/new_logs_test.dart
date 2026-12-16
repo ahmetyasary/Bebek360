@@ -76,7 +76,7 @@ void main() {
       expect(formatTemp(38), '38,0 °C');
     });
 
-    test('kayıt gidiş-dönüş, boş alanlar yazılmaz', () {
+    test('kayıt gidiş-dönüş, boş alanlar null', () {
       final e = HealthEntry(
         id: 'a',
         kind: HealthKind.medicine,
@@ -86,7 +86,7 @@ void main() {
         note: '',
       );
       final map = e.toMap();
-      expect(map.containsKey('note'), isFalse);
+      expect(map['note'], isNull); // boş alan null yazılır (düzeltmede eskisi silinsin)
       expect(map['dose'], '2,5 ml');
       final back = HealthEntry.fromMap('a', map);
       expect(back.title, 'Parasetamol şurup');

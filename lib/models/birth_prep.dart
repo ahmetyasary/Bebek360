@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'family.dart';
 
@@ -38,18 +38,18 @@ class BagItem {
     this.order = 0,
   });
 
-  factory BagItem.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data()!;
+  /// Tablo: bag_items
+  factory BagItem.fromMap(Row d) {
     return BagItem(
-      id: doc.id,
+      id: d['id'] as String,
       title: (d['title'] as String?) ?? '',
       category: BagCategory.values.firstWhere((c) => c.name == d['category'],
           orElse: () => BagCategory.anne),
       checked: (d['checked'] as bool?) ?? false,
       checkedByRole: ParentRole.values
-          .where((r) => r.name == d['checkedByRole'])
+          .where((r) => r.name == d['checked_by_role'])
           .firstOrNull,
-      order: (d['order'] as num?)?.toInt() ?? 0,
+      order: (d['sort_order'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -57,7 +57,7 @@ class BagItem {
         'title': title,
         'category': category.name,
         'checked': checked,
-        'order': order,
+        'sort_order': order,
       };
 }
 
@@ -115,18 +115,18 @@ class BirthPlan {
       : BirthPlan(
           hospital: (d['hospital'] as String?) ?? '',
           companion: (d['companion'] as String?) ?? '',
-          skinToSkin: (d['skinToSkin'] as bool?) ?? false,
-          breastfeedEarly: (d['breastfeedEarly'] as bool?) ?? false,
-          partnerCutsCord: (d['partnerCutsCord'] as bool?) ?? false,
+          skinToSkin: (d['skin_to_skin'] as bool?) ?? false,
+          breastfeedEarly: (d['breastfeed_early'] as bool?) ?? false,
+          partnerCutsCord: (d['partner_cuts_cord'] as bool?) ?? false,
           notes: (d['notes'] as String?) ?? '',
         );
 
   Map<String, dynamic> toMap() => {
         'hospital': hospital.trim(),
         'companion': companion.trim(),
-        'skinToSkin': skinToSkin,
-        'breastfeedEarly': breastfeedEarly,
-        'partnerCutsCord': partnerCutsCord,
+        'skin_to_skin': skinToSkin,
+        'breastfeed_early': breastfeedEarly,
+        'partner_cuts_cord': partnerCutsCord,
         'notes': notes.trim(),
       };
 
@@ -145,7 +145,7 @@ extension DeliveryTypeX on DeliveryType {
   String get label => this == DeliveryType.vajinal ? 'Normal' : 'Sezaryen';
 }
 
-/// Bebek belgesindeki `birth` alanı. Kilo/boy/baş çevresi ayrıca ilk
+/// babies.birth (jsonb) alanı. Kilo/boy/baş çevresi ayrıca ilk
 /// büyüme ölçümü olarak `growth` koleksiyonuna da yazılır.
 class BirthInfo {
   final DeliveryType? deliveryType;

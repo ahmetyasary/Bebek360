@@ -20,19 +20,26 @@ Bebek360: doğum öncesi, doğum ve doğum sonrası bebeği 360° takip eden mob
 
 ## Teknik
 
-- Flutter, Material 3, state: **provider** (mevcut kod). Firebase: Auth, Firestore, Storage,
-  Messaging, Crashlytics.
+- Flutter, Material 3, state: **provider** (mevcut kod). Arka uç: **Supabase** (Auth, Postgres,
+  Realtime, Storage). Firebase tamamen kaldırıldı (2026-12-16); geçiş planı ve kararlar
+  `docs/supabase-gecis.md`. Proje: `gjgrtycuuaslhcmlsjsu` (Smartlogy org, Free plan);
+  URL ve publishable key `lib/config/supabase_config.dart`. Secret/service_role anahtarı
+  uygulamaya konmaz.
 - Hedef: çok akıcı ve animasyonlu, ama verimli. Mikro animasyonlar için implicit
   animations / `AnimatedSwitcher` / Hero; ileride hafta hafta bebek illüstrasyonu için Rive.
 - Açılış: `RootGate` → giriş / aile kurma-katılma / ana ekran (FamilyProvider durumuna göre).
-  `BabyProvider`, `ChangeNotifierProxyProvider` ile aileye bağlanır; her kayda
-  `createdBy` + `createdByRole` (anne/baba) yazar.
-- Kurallar `firestore.rules` / `storage.rules`; yayın: `firebase deploy --only firestore:rules,storage`.
-- Kural testleri (emülatör, Java 17 gerekir): `cd test/rules && npm install && npm test`.
-  Kuralları değiştirince önce bunları çalıştır.
-- **Firebase planı: Spark (ücretsiz) — Ahmet'in kararı (2026-12-16).** Blaze/ödeme hesabı
-  gerektiren servis kullanılmaz: Storage kurulu değil (fotoğraf/Anılar şimdilik çalışmaz),
-  Cloud Functions yok. Fotoğraf ekranlarına gelince (adım 7) ücretsiz alternatif konuşulacak.
+  `BabyProvider`, `ChangeNotifierProxyProvider` ile aileye bağlanır.
+- Şema: `supabase/migrations/` (aile, üyeler, davet, bebek ve kayıt tabloları, RLS, RPC'ler:
+  `create_family`, `ensure_invite`, `join_family`, `remove_member`, `delete_my_account`).
+  `created_by` / `created_by_role` sunucuda tetikleyiciyle yazılır; bebek silinince kayıtları
+  da silinir (cascade). Yayın: `supabase db push` (proje bağlı; `supabase link`).
+- Veri katmanı `lib/data/`: `Db.watch` (son sonuç cihazda + sunucu + Realtime ile tazeleme),
+  yazmalar `Outbox` kuyruğuna (SharedPreferences) gider, bağlantı varken sırayla gönderilir;
+  ekran bekleyen yazmaları hemen görür (çevrimdışı çalışır). Kimlikler istemcide (UUID).
+  Zamanlar UTC ISO metin (`data/row.dart`: `iso`, `ts`).
+- Fotoğraflar: özel `photos` kovası, yol `{familyId}/{babyId}/...`; satırda yol saklanır,
+  gösterimde süreli bağlantı (`PhotoService.signedUrl`).
+- Hata bildirimleri `feedback` tablosunda; Supabase panelinden okunur.
 
 ## Tasarım dili
 
@@ -78,7 +85,7 @@ Kurallar:
    (`lib/models/baby.dart`, hesaplar `lib/models/pregnancy.dart`, form `add_baby_screen.dart`)
 3. ✅ Aile modeli: `families/{id}` altında üyeler ve bebek; davet kodu akışı
    (`models/family.dart`, `providers/family_provider.dart`, `screens/root_gate.dart`,
-   `family_setup_screen.dart`, `invite_screen.dart`, `firestore.rules`, `storage.rules`).
+   `family_setup_screen.dart`, `invite_screen.dart`; kurallar artık `supabase/migrations`).
    Açık: davet linki için deep link, QR tarayıcı.
 4. ✅ Gebelik ana ekranı (`pregnancy_today_screen.dart`), alt menü Bugün / Takvim /
    Kayıtlar / Aile (`home_screen.dart`, `calendar_screen.dart`). Kontrol/test haftaları

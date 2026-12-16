@@ -54,10 +54,8 @@ void main() {
     final back = DoseRecord.fromMap('hepb-1', map);
     expect(back.reactions, rec.reactions);
     expect(back.reactionsLine, 'Ateş, Huzursuzluk');
-    expect(
-        DoseRecord(doseId: 'x', doneDate: DateTime(2026))
-            .toMap()
-            .containsKey('reactions'),
-        isFalse);
+    // Belirtisiz kayıtta boş liste yazılır: düzeltmede eski belirtiler silinir.
+    expect(DoseRecord(doseId: 'x', doneDate: DateTime(2026)).toMap()['reactions'],
+        isEmpty);
   });
 }

@@ -1,11 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'feeding.dart';
-import 'diaper.dart';
-import 'sleep.dart';
-import 'growth.dart';
-import 'moment.dart';
-import 'vaccine.dart';
-import 'allergy.dart';
+import '../data/row.dart';
 import 'pregnancy.dart';
 import '../theme/baby_palette.dart';
 
@@ -43,7 +36,6 @@ enum BabyStatus { expected, born }
 T _enumByName<T extends Enum>(List<T> values, Object? name, T fallback) =>
     values.firstWhere((v) => v.name == name, orElse: () => fallback);
 
-DateTime? _toDate(Object? v) => v is Timestamp ? v.toDate() : null;
 
 class Baby {
   final String id;
@@ -62,13 +54,6 @@ class Baby {
   /// Gerçek doğum tarihi; yalnızca [BabyStatus.born] iken dolu.
   final DateTime? birthDate;
   final String? photoUrl;
-  final List<Feeding> feedings;
-  final List<Diaper> diapers;
-  final List<Sleep> sleeps;
-  final List<Growth> growthMeasurements;
-  final List<Moment> moments;
-  final List<Vaccine> vaccines;
-  final List<Allergy> allergies;
 
   Baby({
     required this.id,
@@ -79,38 +64,29 @@ class Baby {
     this.dueDate,
     this.birthDate,
     this.photoUrl,
-    this.feedings = const [],
-    this.diapers = const [],
-    this.sleeps = const [],
-    this.growthMeasurements = const [],
-    this.moments = const [],
-    this.vaccines = const [],
-    this.allergies = const [],
   })  : assert(status == BabyStatus.expected || birthDate != null,
             'Doğmuş bebeğin doğum tarihi olmalı'),
         assert(status == BabyStatus.born || dueDate != null,
             'Beklenen bebeğin tahmini doğum tarihi olmalı');
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'gender': gender.name,
-      'status': status.name,
-      'lastPeriodDate':
-          lastPeriodDate == null ? null : Timestamp.fromDate(lastPeriodDate!),
-      'dueDate': dueDate == null ? null : Timestamp.fromDate(dueDate!),
-      'birthDate': birthDate == null ? null : Timestamp.fromDate(birthDate!),
-      'photoUrl': photoUrl,
-    };
-  }
+  /// Tablo: babies (family_id yazılırken eklenir). [photoUrl] Storage yoludur.
+  Row toMap() => {
+        'id': id,
+        'name': name,
+        'gender': gender.name,
+        'status': status.name,
+        'last_period_date': isoOrNull(lastPeriodDate),
+        'due_date': isoOrNull(dueDate),
+        'birth_date': isoOrNull(birthDate),
+        'photo_path': photoUrl,
+      };
 
   /// Eski kayıtlarda (yalnızca name + birthDate) gender/status yoktur:
   /// cinsiyet bilinmiyor, durum doğmuş kabul edilir.
-  factory Baby.fromMap(Map<String, dynamic> map) {
-    final birthDate = _toDate(map['birthDate']);
-    final dueDate = _toDate(map['dueDate']);
-    final lastPeriod = _toDate(map['lastPeriodDate']);
+  factory Baby.fromMap(Row map) {
+    final birthDate = ts(map['birth_date']);
+    final dueDate = ts(map['due_date']);
+    final lastPeriod = ts(map['last_period_date']);
     var status = _enumByName(BabyStatus.values, map['status'],
         birthDate != null ? BabyStatus.born : BabyStatus.expected);
     // Tutarsız veri koruması: doğum tarihi yoksa doğmuş sayılamaz.
@@ -130,7 +106,7 @@ class Baby {
               ? dueDateFromLastPeriod(lastPeriod)
               : (status == BabyStatus.expected ? DateTime.now() : null)),
       birthDate: birthDate,
-      photoUrl: map['photoUrl'] as String?,
+      photoUrl: map['photo_path'] as String?,
     );
   }
 
@@ -143,13 +119,6 @@ class Baby {
     DateTime? dueDate,
     DateTime? birthDate,
     String? photoUrl,
-    List<Feeding>? feedings,
-    List<Diaper>? diapers,
-    List<Sleep>? sleeps,
-    List<Growth>? growthMeasurements,
-    List<Moment>? moments,
-    List<Vaccine>? vaccines,
-    List<Allergy>? allergies,
   }) {
     return Baby(
       id: id ?? this.id,
@@ -160,13 +129,6 @@ class Baby {
       dueDate: dueDate ?? this.dueDate,
       birthDate: birthDate ?? this.birthDate,
       photoUrl: photoUrl ?? this.photoUrl,
-      feedings: feedings ?? this.feedings,
-      diapers: diapers ?? this.diapers,
-      sleeps: sleeps ?? this.sleeps,
-      growthMeasurements: growthMeasurements ?? this.growthMeasurements,
-      moments: moments ?? this.moments,
-      vaccines: vaccines ?? this.vaccines,
-      allergies: allergies ?? this.allergies,
     );
   }
 
@@ -189,13 +151,4 @@ class Baby {
 
   /// Ekranlarda gösterilecek ad: isim yoksa "Bebek".
   String get displayName => name.trim().isEmpty ? 'Bebek' : name;
-
-  Feeding? get lastFeeding => feedings.isNotEmpty ? feedings.last : null;
-  Diaper? get lastDiaper => diapers.isNotEmpty ? diapers.last : null;
-  Sleep? get lastSleep => sleeps.isNotEmpty ? sleeps.last : null;
-  List<Allergy> get activeAllergies =>
-      allergies.where((a) => a.isActive).toList();
-  List<Allergy> get severeAllergies => allergies
-      .where((a) => a.severity == AllergySeverity.severe && a.isActive)
-      .toList();
 }

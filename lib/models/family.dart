@@ -1,18 +1,16 @@
 import 'dart:math';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
-/// Firestore yapısı (kurallar: firestore.rules)
+/// Supabase yapısı (supabase/migrations):
 ///
-/// families/{familyId}
-///   memberIds: [uid, ...]               ← sorgu + güvenlik kuralı için
-///   members:   { uid: {role, displayName, joinedAt} }
-///   createdBy, createdAt, activeInviteCode
-///   babies/{babyId}/feedings|diapers|sleeps|growth|moments|vaccines/{id}
-///     her kayıtta createdBy (uid) + createdByRole (anne/baba)
+/// families (id, created_by)
+/// family_members (family_id, user_id, role, display_name, joined_at)
+/// invites (code, family_id, expires_at) — ailenin tek geçerli kodu
+/// babies (family_id, ...) ve bebeğe bağlı kayıt tabloları;
+///   her kayıtta created_by + created_by_role (sunucuda yazılır)
 ///
-/// invites/{code}
-///   familyId, createdBy, createdAt, expiresAt
+/// Aile kurma, davet, katılma ve çıkarma RPC fonksiyonlarıyla yapılır.
 
 /// Ailedeki rol. Kayıtlarda "kim girdi" etiketi olarak gösterilir.
 enum ParentRole { anne, baba }
@@ -37,51 +35,38 @@ class FamilyMember {
     this.joinedAt,
   });
 
-  factory FamilyMember.fromMap(String uid, Map<String, dynamic> map) =>
-      FamilyMember(
-        uid: uid,
+  /// Tablo: family_members
+  factory FamilyMember.fromMap(Row map) => FamilyMember(
+        uid: map['user_id'] as String,
         role: _enumByName(ParentRole.values, map['role'], ParentRole.anne),
-        displayName: (map['displayName'] as String?) ?? '',
-        joinedAt: (map['joinedAt'] as Timestamp?)?.toDate(),
+        displayName: (map['display_name'] as String?) ?? '',
+        joinedAt: ts(map['joined_at']),
       );
-
-  /// joinedAt sunucu saatiyle yazılır.
-  Map<String, dynamic> toMap() => {
-        'role': role.name,
-        'displayName': displayName,
-        'joinedAt': FieldValue.serverTimestamp(),
-      };
 }
 
 class Family {
   final String id;
-  final List<String> memberIds;
   final Map<String, FamilyMember> members;
   final String createdBy;
-  final String? activeInviteCode;
 
   const Family({
     required this.id,
-    required this.memberIds,
     required this.members,
     required this.createdBy,
-    this.activeInviteCode,
   });
 
-  factory Family.fromMap(String id, Map<String, dynamic> map) {
-    final raw = (map['members'] as Map?)?.cast<String, dynamic>() ?? const {};
+  /// families satırı + family_members satırları.
+  factory Family.fromRows(Row family, List<Row> memberRows) {
+    final list = [for (final r in memberRows) FamilyMember.fromMap(r)]
+      ..sort((a, b) => (a.joinedAt ?? DateTime(0)).compareTo(b.joinedAt ?? DateTime(0)));
     return Family(
-      id: id,
-      memberIds: List<String>.from(map['memberIds'] ?? const []),
-      members: {
-        for (final e in raw.entries)
-          e.key: FamilyMember.fromMap(
-              e.key, (e.value as Map).cast<String, dynamic>()),
-      },
-      createdBy: (map['createdBy'] as String?) ?? '',
-      activeInviteCode: map['activeInviteCode'] as String?,
+      id: family['id'] as String,
+      members: {for (final m in list) m.uid: m},
+      createdBy: (family['created_by'] as String?) ?? '',
     );
   }
+
+  List<String> get memberIds => members.keys.toList();
 
   FamilyMember? member(String uid) => members[uid];
 
@@ -103,11 +88,10 @@ class FamilyInvite {
   bool isExpired([DateTime? now]) =>
       !(now ?? DateTime.now()).isBefore(expiresAt);
 
-  factory FamilyInvite.fromMap(String code, Map<String, dynamic> map) =>
-      FamilyInvite(
-        code: code,
-        familyId: map['familyId'] as String,
-        expiresAt: (map['expiresAt'] as Timestamp).toDate(),
+  factory FamilyInvite.fromMap(Row map) => FamilyInvite(
+        code: map['code'] as String,
+        familyId: (map['family_id'] as String?) ?? '',
+        expiresAt: tsReq(map['expires_at']),
       );
 }
 

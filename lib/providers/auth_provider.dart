@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// E-posta/şifre ile giriş (Supabase Auth). Oturum cihazda kalıcıdır;
+/// kullanıcı çıkış yapana kadar yeniden giriş gerekmez.
 class AuthProvider with ChangeNotifier {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   final SharedPreferences _prefs;
+  GoTrueClient get _auth => Supabase.instance.client.auth;
   bool _isLoading = false;
   bool _rememberMe = false;
 
@@ -15,12 +17,11 @@ class AuthProvider with ChangeNotifier {
   }
 
   /// "Beni hatırla" açıkken giriş ekranında doldurulacak e-posta.
-  /// Şifre hiçbir zaman saklanmaz: Firebase oturumu zaten cihazda kalıcıdır,
-  /// kullanıcı çıkış yapana kadar yeniden giriş gerekmez.
+  /// Şifre hiçbir zaman saklanmaz.
   String? get rememberedEmail => _rememberMe ? _prefs.getString('email') : null;
 
   User? get currentUser => _auth.currentUser;
-  bool get isLoggedIn => currentUser != null;
+  bool get isLoggedIn => _auth.currentSession != null;
   bool get isLoading => _isLoading;
   bool get rememberMe => _rememberMe;
 
@@ -31,104 +32,45 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn(String email, String password) async {
+  Future<T> _busy<T>(Future<T> Function() f) async {
+    _isLoading = true;
+    notifyListeners();
     try {
-      _isLoading = true;
-      notifyListeners();
-
-      await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      if (_rememberMe) {
-        await _prefs.setString('email', email);
-      } else {
-        await _prefs.remove('email');
-      }
-
+      return await f();
+    } finally {
       _isLoading = false;
       notifyListeners();
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow;
     }
   }
 
-  Future<void> signUp(String email, String password) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
+  Future<void> signIn(String email, String password) => _busy(() async {
+        await _auth.signInWithPassword(email: email, password: password);
+        if (_rememberMe) {
+          await _prefs.setString('email', email);
+        } else {
+          await _prefs.remove('email');
+        }
+      });
 
-      await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      _isLoading = false;
-      notifyListeners();
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow;
-    }
-  }
+  /// E-posta onayı açıksa oturum açılmaz ([isLoggedIn] false kalır).
+  Future<void> signUp(String email, String password) =>
+      _busy(() => _auth.signUp(email: email, password: password));
 
   Future<void> signOut() async {
-    try {
-      await _auth.signOut();
-      notifyListeners();
-    } catch (e) {
-      rethrow;
-    }
+    await _auth.signOut();
+    notifyListeners();
   }
 
-  Future<void> resetPassword(String email) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
+  Future<void> resetPassword(String email) =>
+      _busy(() => _auth.resetPasswordForEmail(email));
 
-      await _auth.sendPasswordResetEmail(email: email);
+  Future<void> updatePassword(String newPassword) =>
+      _busy(() => _auth.updateUser(UserAttributes(password: newPassword)));
 
-      _isLoading = false;
-      notifyListeners();
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  Future<void> updatePassword(String newPassword) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
-
-      await currentUser?.updatePassword(newPassword);
-
-      _isLoading = false;
-      notifyListeners();
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  Future<void> deleteAccount() async {
-    try {
-      _isLoading = true;
-      notifyListeners();
-
-      await currentUser?.delete();
-
-      _isLoading = false;
-      notifyListeners();
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow;
-    }
-  }
+  /// Hesabı siler (supabase: delete_my_account). Ailede tek kişiysen aile ve
+  /// kayıtlar da silinir; eşin varsa kayıtlar ailede kalır.
+  Future<void> deleteAccount() => _busy(() async {
+        await Supabase.instance.client.rpc('delete_my_account');
+        await _auth.signOut();
+      });
 }

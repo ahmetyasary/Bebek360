@@ -1,10 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
+import '../data/row.dart';
 import 'daily_log.dart';
 import 'family.dart';
 
 enum FeedingType { breast, bottle, food }
 
+/// Tablo: feedings
 class Feeding {
   final String id;
   final String babyId;
@@ -17,7 +17,7 @@ class Feeding {
   /// Emzirmede taraf dilimleri (sırayla). Biberonda boş.
   final List<FeedSegment> segments;
 
-  /// Kaydı giren (Anne/Baba); eski kayıtlarda yok.
+  /// Kaydı giren (Anne/Baba).
   final ParentRole? createdByRole;
 
   const Feeding({
@@ -45,72 +45,26 @@ class Feeding {
     return (endTime ?? now).difference(startTime);
   }
 
-  factory Feeding.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return Feeding(
-      id: doc.id,
-      babyId: data['babyId'] as String,
-      startTime: (data['startTime'] as Timestamp).toDate(),
-      endTime: (data['endTime'] as Timestamp?)?.toDate(),
-      type: FeedingType.values.firstWhere(
-        (e) => e.toString() == data['type'] as String,
-      ),
-      amount: (data['amount'] as num?)?.toDouble(),
-      note: data['note'] as String?,
-      segments: FeedSegment.listFrom(data['segments']),
-      createdByRole: roleFrom(data['createdByRole']),
-    );
-  }
+  factory Feeding.fromMap(Row m) => Feeding(
+        id: m['id'] as String,
+        babyId: m['baby_id'] as String,
+        startTime: tsReq(m['start_time']),
+        endTime: ts(m['end_time']),
+        type: enumByName(FeedingType.values, m['type'], FeedingType.breast),
+        amount: dbl(m['amount']),
+        note: m['note'] as String?,
+        segments: FeedSegment.listFrom(m['segments']),
+        createdByRole: roleFrom(m['created_by_role']),
+      );
 
-  factory Feeding.fromMap(Map<String, dynamic> map) {
-    return Feeding(
-      id: map['id'] as String,
-      babyId: map['babyId'] as String,
-      startTime: (map['startTime'] as Timestamp).toDate(),
-      endTime: (map['endTime'] as Timestamp?)?.toDate(),
-      type: FeedingType.values.firstWhere(
-        (e) => e.toString() == map['type'] as String,
-      ),
-      amount: (map['amount'] as num?)?.toDouble(),
-      note: map['note'] as String?,
-      segments: FeedSegment.listFrom(map['segments']),
-      createdByRole: roleFrom(map['createdByRole']),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'babyId': babyId,
-      'startTime': Timestamp.fromDate(startTime),
-      'endTime': endTime != null ? Timestamp.fromDate(endTime!) : null,
-      'type': type.toString(),
-      'amount': amount,
-      'note': note,
-      'segments': [for (final s in segments) s.toMap()],
-    };
-  }
-
-  Feeding copyWith({
-    String? id,
-    String? babyId,
-    DateTime? startTime,
-    DateTime? endTime,
-    FeedingType? type,
-    double? amount,
-    String? note,
-    List<FeedSegment>? segments,
-  }) {
-    return Feeding(
-      id: id ?? this.id,
-      babyId: babyId ?? this.babyId,
-      startTime: startTime ?? this.startTime,
-      endTime: endTime ?? this.endTime,
-      type: type ?? this.type,
-      amount: amount ?? this.amount,
-      note: note ?? this.note,
-      segments: segments ?? this.segments,
-      createdByRole: createdByRole,
-    );
-  }
+  Row toMap() => {
+        'id': id,
+        'baby_id': babyId,
+        'start_time': iso(startTime),
+        'end_time': isoOrNull(endTime),
+        'type': type.name,
+        'amount': amount,
+        'note': note,
+        'segments': [for (final s in segments) s.toMap()],
+      };
 }

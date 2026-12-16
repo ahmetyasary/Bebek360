@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../data/row.dart';
 
 import 'diaper.dart';
 import 'family.dart';
@@ -37,8 +37,8 @@ class FeedSegment {
 
   Map<String, dynamic> toMap() => {
         'side': side.name,
-        'start': Timestamp.fromDate(start),
-        'end': end == null ? null : Timestamp.fromDate(end!),
+        'start': iso(start),
+        'end': isoOrNull(end),
       };
 
   static List<FeedSegment> listFrom(Object? raw) {
@@ -47,8 +47,8 @@ class FeedSegment {
       for (final m in raw.whereType<Map>())
         FeedSegment(
           side: m['side'] == 'sag' ? BreastSide.sag : BreastSide.sol,
-          start: (m['start'] as Timestamp).toDate(),
-          end: (m['end'] as Timestamp?)?.toDate(),
+          start: tsReq(m['start']),
+          end: ts(m['end']),
         ),
     ];
   }

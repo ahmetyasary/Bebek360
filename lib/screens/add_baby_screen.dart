@@ -171,7 +171,11 @@ class _AddBabyScreenState extends State<AddBabyScreen> {
       ),
     );
     try {
+      final themeProvider = context.read<ThemeProvider>();
       await provider.deleteBaby(baby.id);
+      // Tema silinen bebekte kalmasın: kalan seçili bebeğe göre ayarla.
+      final next = provider.selectedBaby;
+      if (next != null) themeProvider.setBabyTheme(next.gender.theme);
       nav.popUntil((r) => r.isFirst);
       messenger.showSnackBar(const SnackBar(content: Text('Bebek silindi')));
     } catch (_) {
@@ -197,8 +201,7 @@ class _AddBabyScreenState extends State<AddBabyScreen> {
     final themeProvider = context.read<ThemeProvider>();
 
     final old = widget.baby;
-    // copyWith null'a çekemediği için yeni nesne kuruyoruz; kayıt listeleri
-    // (beslenme, uyku vb.) bellekte kaybolmasın diye eskisinden taşınır.
+    // copyWith null'a çekemediği için yeni nesne kuruyoruz.
     final draft = Baby(
       id: old?.id ?? '',
       name: _nameController.text.trim(),
@@ -208,13 +211,6 @@ class _AddBabyScreenState extends State<AddBabyScreen> {
       dueDate: _dueDate,
       birthDate: _isExpected ? null : _birthDate,
       photoUrl: old?.photoUrl,
-      feedings: old?.feedings ?? const [],
-      diapers: old?.diapers ?? const [],
-      sleeps: old?.sleeps ?? const [],
-      growthMeasurements: old?.growthMeasurements ?? const [],
-      moments: old?.moments ?? const [],
-      vaccines: old?.vaccines ?? const [],
-      allergies: old?.allergies ?? const [],
     );
 
     try {

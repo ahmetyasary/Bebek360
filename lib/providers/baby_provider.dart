@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/db.dart';
+import '../data/row.dart';
 import '../models/baby.dart';
 import '../models/birth_prep.dart';
 import '../models/contraction.dart';
@@ -16,49 +17,69 @@ import '../models/food_trial.dart';
 import '../models/growth.dart';
 import '../models/health_log.dart';
 import '../models/kick_session.dart';
-import '../models/moment.dart';
 import '../models/mother_weight.dart';
 import '../models/sleep.dart';
-import '../models/vaccine.dart';
 import '../models/vaccine_schedule.dart';
 import '../services/photo_service.dart';
 
-/// Ailenin bebekleri ve kayıtları: families/{familyId}/babies/...
+/// Ailenin bebekleri ve kayıtları (Supabase tabloları, supabase/migrations).
 ///
 /// [bind] FamilyProvider değiştikçe main.dart'taki ProxyProvider tarafından
-/// çağrılır. Her yazılan kayda girenin uid'si ve rolü (Anne/Baba) eklenir.
+/// çağrılır. Okumalar canlıdır (eşin kaydı anında görünür); yazmalar [Db]
+/// üzerinden çevrimdışı kuyruğa gider ve ekranda hemen görünür. Dönen
+/// Future'lar kayıt cihaza alınınca biter. "Kim girdi" sunucuda yazılır.
 class BabyProvider with ChangeNotifier {
-  final FirebaseFirestore _firestore;
+  BabyProvider({Db? db}) : _dbOverride = db;
 
-  BabyProvider({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+  final Db? _dbOverride;
+  Db get _db => _dbOverride ?? Db.instance;
 
   String? _familyId;
-  String? _uid;
   ParentRole? _role;
+  StreamSubscription<List<Row>>? _babiesSub;
 
   List<Baby> _babies = [];
   Baby? _selectedBaby;
   bool _loading = false;
+  String? _savedId;
 
   List<Baby> get babies => _babies;
   Baby? get selectedBaby => _selectedBaby;
   bool get isLoading => _loading;
 
-  /// Aile ya da kullanıcı değişince çağrılır. Aile değiştiyse veriyi yeniden
-  /// yükler; çıkış yapıldıysa (familyId null) her şeyi temizler.
+  /// Aile ya da kullanıcı değişince çağrılır. Aile değiştiyse bebekleri
+  /// yeniden dinler; çıkış yapıldıysa (familyId null) her şeyi temizler.
   void bind({String? familyId, String? uid, ParentRole? role}) {
-    _uid = uid;
     _role = role;
     if (familyId == _familyId) return;
     _familyId = familyId;
+    _babiesSub?.cancel();
+    _babiesSub = null;
     _babies = [];
     _selectedBaby = null;
     if (familyId == null) {
       notifyListeners();
-    } else {
-      loadBabies();
+      return;
     }
+    _loading = true;
+    notifyListeners();
+    _listenBabies(familyId);
+  }
+
+  Future<void> _listenBabies(String familyId) async {
+    _savedId = await _savedSelection();
+    if (familyId != _familyId) return;
+    _babiesSub = _db
+        .watch('babies', eq: {'family_id': familyId}, orderBy: 'created_at')
+        .listen((rows) {
+      _babies = [for (final r in rows) Baby.fromMap(r)];
+      final keep = _selectedBaby?.id ?? _savedId;
+      _selectedBaby = _babies.isEmpty
+          ? null
+          : _babies.firstWhere((b) => b.id == keep, orElse: () => _babies.first);
+      _loading = false;
+      notifyListeners();
+    });
   }
 
   String get _requireFamilyId {
@@ -67,33 +88,10 @@ class BabyProvider with ChangeNotifier {
     return id;
   }
 
-  CollectionReference<Map<String, dynamic>> get _babiesRef => _firestore
-      .collection('families')
-      .doc(_requireFamilyId)
-      .collection('babies');
-
-  CollectionReference<Map<String, dynamic>> _sub(String babyId, String name) =>
-      _babiesRef.doc(babyId).collection(name);
-
-  /// Yeni kayda "kim, ne zaman girdi" bilgisini ekler.
-  Map<String, dynamic> _stamp(Map<String, dynamic> data) => {
-        ...data,
-        'createdBy': _uid,
-        'createdByRole': _role?.name,
-        'createdAt': FieldValue.serverTimestamp(),
-      };
-
-  /// Güncellemede son değiştireni yazar (createdBy korunur).
-  Map<String, dynamic> _touch(Map<String, dynamic> data) => {
-        ...data,
-        'updatedBy': _uid,
-        'updatedByRole': _role?.name,
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-
   void selectBaby(String? babyId) {
     _selectedBaby =
         babyId == null ? null : _babies.firstWhere((baby) => baby.id == babyId);
+    _savedId = _selectedBaby?.id;
     _rememberSelection();
     notifyListeners();
   }
@@ -124,319 +122,77 @@ class BabyProvider with ChangeNotifier {
     }
   }
 
-  Future<void> loadBabies() async {
-    final familyId = _familyId;
-    if (familyId == null) return;
-    _loading = true;
-    notifyListeners();
+  // --- Bebek ---
 
-    try {
-      final saved = _selectedBaby?.id ?? await _savedSelection();
-      final snap = await _babiesRef.get();
-      final loaded = await Future.wait(snap.docs.map((doc) async {
-        final baby = Baby.fromMap({...doc.data(), 'id': doc.id});
-        return _withRecords(baby);
-      }));
-
-      // Yükleme sürerken aile değiştiyse (çıkış vb.) sonucu atla.
-      if (familyId != _familyId) return;
-      _babies = loaded;
-      _selectedBaby = _babies.isEmpty
-          ? null
-          : _babies.firstWhere((b) => b.id == saved,
-              orElse: () => _babies.first);
-    } finally {
-      _loading = false;
-      notifyListeners();
-    }
-  }
-
-  /// Bebeğin tüm alt kayıtlarını paralel yükleyip tek nesnede birleştirir.
-  Future<Baby> _withRecords(Baby baby) async {
-    Future<List<T>> load<T>(String name, String orderBy, bool desc,
-        T Function(Map<String, dynamic>) from) async {
-      final q =
-          await _sub(baby.id, name).orderBy(orderBy, descending: desc).get();
-      return q.docs.map((d) => from({...d.data(), 'id': d.id})).toList();
-    }
-
-    final r = await Future.wait([
-      load('feedings', 'startTime', true, Feeding.fromMap),
-      load('diapers', 'time', true, Diaper.fromMap),
-      load('sleeps', 'startTime', true, Sleep.fromMap),
-      load('growth', 'date', true, Growth.fromMap),
-      load('moments', 'timestamp', true, Moment.fromMap),
-      load('vaccines', 'date', false, Vaccine.fromMap),
-    ]);
-    return baby.copyWith(
-      feedings: r[0] as List<Feeding>,
-      diapers: r[1] as List<Diaper>,
-      sleeps: r[2] as List<Sleep>,
-      growthMeasurements: r[3] as List<Growth>,
-      moments: r[4] as List<Moment>,
-      vaccines: r[5] as List<Vaccine>,
-    );
-  }
-
-  /// [draft] formdan gelir; id burada Firestore'dan atanır.
+  /// [draft] formdan gelir; kimlik burada üretilir.
   Future<Baby> addBaby(Baby draft, File? photo) async {
-    final docRef = _babiesRef.doc();
-    var baby = draft.copyWith(id: docRef.id);
-
+    final familyId = _requireFamilyId;
+    var baby = draft.copyWith(id: Db.newId());
     if (photo != null) {
-      final url = await PhotoService.instance
-          .uploadBabyPhoto(_requireFamilyId, docRef.id, photo);
-      baby = baby.copyWith(photoUrl: url);
+      final path =
+          await PhotoService.instance.uploadBabyPhoto(familyId, baby.id, photo);
+      if (path != null) baby = baby.copyWith(photoUrl: path);
     }
-
-    await docRef.set(_stamp(baby.toMap()));
-    _babies.add(baby);
+    await _db.insert('babies', {...baby.toMap(), 'family_id': familyId});
     _selectedBaby = baby; // yeni eklenen bebeğe geç
+    _savedId = baby.id;
     _rememberSelection();
     notifyListeners();
     return baby;
   }
 
-  Future<void> updateBaby(Baby baby) async {
-    await _babiesRef.doc(baby.id).update(_touch(baby.toMap()));
-    _updateBaby(baby);
-  }
+  Future<void> updateBaby(Baby baby) =>
+      _db.update('babies', {'id': baby.id}, _withoutId(baby.toMap()));
 
-  /// Gebelikten doğum sonrası moda geçiş. TDT, erken/geç doğum bilgisi
-  /// için saklanmaya devam eder.
-  Future<void> markBorn(Baby baby, DateTime birthDate) => updateBaby(
-        baby.copyWith(status: BabyStatus.born, birthDate: birthDate),
-      );
-
-  /// Not: alt koleksiyonlar istemciden silinmez (Firestore belge silince
-  /// alt koleksiyonları silmez). Tam silme ileride Cloud Function ile.
-  /// Bebeği tüm alt kayıtlarıyla siler (Firestore alt koleksiyonları
-  /// kendiliğinden silmez). Önce alt kayıtlar, en son bebek belgesi.
-  static const _babySubcollections = [
-    'feedings',
-    'diapers',
-    'sleeps',
-    'growth',
-    'moments',
-    'vaccines',
-    'kicks',
-    'contractions',
-    'bagItems',
-    'plans',
-    'allergies',
-    'vaccineDoses',
-    'foodTrials',
-    'foodAllergies',
-    'healthLogs',
-    'motherWeights',
-  ];
-
+  /// Bebeği siler; kayıtları veritabanında bebeğe bağlı olduğu için onlar da
+  /// silinir (on delete cascade).
   Future<void> deleteBaby(String babyId) async {
-    // Alt koleksiyonlar paralel okunur; silmeler 400'lük toplu yazmalarla.
-    final snaps = await Future.wait(
-        _babySubcollections.map((name) => _sub(babyId, name).get()));
-    final refs = [for (final s in snaps) ...s.docs.map((d) => d.reference)];
-    final commits = <Future<void>>[];
-    for (var i = 0; i < refs.length; i += 400) {
-      final batch = _firestore.batch();
-      for (final r in refs.skip(i).take(400)) {
-        batch.delete(r);
-      }
-      commits.add(batch.commit());
-    }
-    await Future.wait(commits);
-    await _babiesRef.doc(babyId).delete();
-    _babies.removeWhere((baby) => baby.id == babyId);
+    final baby = _babies.where((b) => b.id == babyId).firstOrNull;
+    await _db.delete('babies', {'id': babyId});
+    final photo = baby?.photoUrl;
+    if (photo != null) unawaited(PhotoService.instance.deletePhoto(photo));
     if (_selectedBaby?.id == babyId) {
-      _selectedBaby = _babies.isNotEmpty ? _babies.first : null;
+      final rest = _babies.where((b) => b.id != babyId);
+      _selectedBaby = rest.isNotEmpty ? rest.first : null;
+      _savedId = _selectedBaby?.id;
       _rememberSelection();
+      notifyListeners();
     }
-    notifyListeners();
   }
 
-  void _updateBaby(Baby baby) {
-    final index = _babies.indexWhere((b) => b.id == baby.id);
-    if (index == -1) return;
-    _babies[index] = baby;
-    if (_selectedBaby?.id == baby.id) _selectedBaby = baby;
-    notifyListeners();
-  }
+  static Row _withoutId(Row m) => Map.of(m)..remove('id');
 
-  Baby _baby(String babyId) => _babies.firstWhere((b) => b.id == babyId);
-
-  // ---- Aşılar ----
-
-  Future<void> addVaccine(
+  Stream<List<T>> _watch<T>(
+    String table,
     String babyId,
-    String name,
-    DateTime date, {
-    String? note,
-  }) async {
-    final docRef = _sub(babyId, 'vaccines').doc();
-    final vaccine = Vaccine(
-      id: docRef.id,
-      babyId: babyId,
-      name: name,
-      date: date,
-      note: note,
-    );
-    await docRef.set(_stamp(vaccine.toMap()));
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(vaccines: [...baby.vaccines, vaccine]));
-  }
-
-  Future<void> updateVaccine(String babyId, Vaccine vaccine) async {
-    await _sub(babyId, 'vaccines')
-        .doc(vaccine.id)
-        .update(_touch(vaccine.toMap()));
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(
-      vaccines: [
-        for (final v in baby.vaccines) v.id == vaccine.id ? vaccine : v
-      ],
-    ));
-  }
-
-  Future<void> deleteVaccine(String babyId, String vaccineId) async {
-    await _sub(babyId, 'vaccines').doc(vaccineId).delete();
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(
-      vaccines: baby.vaccines.where((v) => v.id != vaccineId).toList(),
-    ));
-  }
-
-  // ---- Günlük kayıtlar ----
-
-  Future<void> addFeeding(
-    String babyId,
-    DateTime startTime,
-    FeedingType type, {
-    DateTime? endTime,
-    double? amount,
-    String? note,
-  }) async {
-    final docRef = _sub(babyId, 'feedings').doc();
-    final feeding = Feeding(
-      id: docRef.id,
-      babyId: babyId,
-      startTime: startTime,
-      endTime: endTime,
-      type: type,
-      amount: amount,
-      note: note,
-    );
-    await docRef.set(_stamp(feeding.toMap()));
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(feedings: [...baby.feedings, feeding]));
-  }
-
-  Future<void> addDiaper(
-    String babyId,
-    DateTime time,
-    DiaperType type, {
-    String? note,
-  }) async {
-    final docRef = _sub(babyId, 'diapers').doc();
-    final diaper = Diaper(
-      id: docRef.id,
-      babyId: babyId,
-      time: time,
-      type: type,
-      note: note,
-    );
-    await docRef.set(_stamp(diaper.toMap()));
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(diapers: [...baby.diapers, diaper]));
-  }
-
-  Future<void> addSleep(
-    String babyId,
-    DateTime startTime, {
-    DateTime? endTime,
-    String? note,
-  }) async {
-    final docRef = _sub(babyId, 'sleeps').doc();
-    final sleep = Sleep(
-      id: docRef.id,
-      babyId: babyId,
-      startTime: startTime,
-      endTime: endTime,
-      note: note,
-    );
-    await docRef.set(_stamp(sleep.toMap()));
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(sleeps: [...baby.sleeps, sleep]));
-  }
-
-  Future<void> addGrowth(
-    String babyId,
-    DateTime date, {
-    double? weight,
-    double? height,
-    double? headCircumference,
-  }) async {
-    final docRef = _sub(babyId, 'growth').doc();
-    final growth = Growth(
-      id: docRef.id,
-      babyId: babyId,
-      date: date,
-      weight: weight,
-      height: height,
-      headCircumference: headCircumference,
-    );
-    await docRef.set(_stamp(growth.toMap()));
-    final baby = _baby(babyId);
-    _updateBaby(baby
-        .copyWith(growthMeasurements: [...baby.growthMeasurements, growth]));
-  }
-
-  Future<void> updateBabyPhoto(String babyId, String photoUrl) async {
-    await _babiesRef.doc(babyId).update(_touch({'photoUrl': photoUrl}));
-    _updateBaby(_baby(babyId).copyWith(photoUrl: photoUrl));
-  }
-
-  Future<void> addMoment(String babyId, String photoUrl, {String? note}) async {
-    final docRef = _sub(babyId, 'moments').doc();
-    final moment = Moment(
-      id: docRef.id,
-      babyId: babyId,
-      photoUrl: photoUrl,
-      note: note,
-      timestamp: DateTime.now(),
-    );
-    await docRef.set(_stamp(moment.toMap()));
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(moments: [...baby.moments, moment]));
-  }
-
-  Future<void> deleteMoment(String babyId, String momentId) async {
-    await _sub(babyId, 'moments').doc(momentId).delete();
-    final baby = _baby(babyId);
-    _updateBaby(baby.copyWith(
-      moments: baby.moments.where((m) => m.id != momentId).toList(),
-    ));
-  }
+    T Function(Row) from, {
+    String? orderBy,
+    bool descending = false,
+    int? limit,
+    (String, DateTime)? since,
+  }) =>
+      _db
+          .watch(table,
+              eq: {'baby_id': babyId},
+              orderBy: orderBy,
+              descending: descending,
+              limit: limit,
+              since: since)
+          .map((rows) => [for (final r in rows) from(r)]);
 
   // --- Doğum sonrası günlük ---
-  // Akış canlıdır (eşin kaydı anında görünür). Yazmalar sunucu onayını
-  // beklemez; yerel önbellek akışı hemen günceller, Future hata içindir.
 
   /// Son [window] süresinin (varsayılan 36 sa) emzirme, bez ve uyku
   /// kayıtları tek akışta. İstatistik ekranı 31 günlük pencere kullanır.
   Stream<DayLog> dayLog(String babyId,
       {Duration window = const Duration(hours: 36)}) {
-    final since = Timestamp.fromDate(DateTime.now().subtract(window));
-    Stream<List<T>> q<T>(
-            String name, String field, T Function(Map<String, dynamic>) from) =>
-        _sub(babyId, name)
-            .where(field, isGreaterThanOrEqualTo: since)
-            .snapshots()
-            .map((s) =>
-                s.docs.map((d) => from({...d.data(), 'id': d.id})).toList());
-
-    final feedings = q('feedings', 'startTime', Feeding.fromMap);
-    final diapers = q('diapers', 'time', Diaper.fromMap);
-    final sleeps = q('sleeps', 'startTime', Sleep.fromMap);
+    final since = DateTime.now().subtract(window);
+    final feedings = _watch('feedings', babyId, Feeding.fromMap,
+        since: ('start_time', since));
+    final diapers =
+        _watch('diapers', babyId, Diaper.fromMap, since: ('time', since));
+    final sleeps = _watch('sleeps', babyId, Sleep.fromMap,
+        since: ('start_time', since));
 
     late StreamController<DayLog> controller;
     final subs = <StreamSubscription>[];
@@ -476,234 +232,221 @@ class BabyProvider with ChangeNotifier {
   /// Kayıtlar sekmesi için geçmiş (yeniden eskiye).
   Stream<List<LogEntry>> logHistory(String babyId, LogKind kind,
       {int limit = 100}) {
-    final (name, field) = switch (kind) {
-      LogKind.feeding => ('feedings', 'startTime'),
-      LogKind.diaper => ('diapers', 'time'),
-      LogKind.sleep => ('sleeps', 'startTime'),
+    return switch (kind) {
+      LogKind.feeding => _watch('feedings', babyId,
+          (r) => LogEntry.feeding(Feeding.fromMap(r)),
+          orderBy: 'start_time', descending: true, limit: limit),
+      LogKind.diaper => _watch(
+          'diapers', babyId, (r) => LogEntry.diaper(Diaper.fromMap(r)),
+          orderBy: 'time', descending: true, limit: limit),
+      LogKind.sleep => _watch(
+          'sleeps', babyId, (r) => LogEntry.sleep(Sleep.fromMap(r)),
+          orderBy: 'start_time', descending: true, limit: limit),
     };
-    return _sub(babyId, name)
-        .orderBy(field, descending: true)
-        .limit(limit)
-        .snapshots()
-        .map((s) => [
-              for (final doc in s.docs)
-                switch (kind) {
-                  LogKind.feeding => LogEntry.feeding(
-                      Feeding.fromMap({...doc.data(), 'id': doc.id})),
-                  LogKind.diaper => LogEntry.diaper(
-                      Diaper.fromMap({...doc.data(), 'id': doc.id})),
-                  LogKind.sleep => LogEntry.sleep(
-                      Sleep.fromMap({...doc.data(), 'id': doc.id})),
-                },
-            ]);
   }
 
   Future<void> startBreastFeeding(String babyId, BreastSide side) {
     final now = DateTime.now();
-    final ref = _sub(babyId, 'feedings').doc();
-    return ref.set(_stamp(Feeding(
-      id: ref.id,
-      babyId: babyId,
-      startTime: now,
-      type: FeedingType.breast,
-      segments: [FeedSegment(side: side, start: now)],
-    ).toMap()));
+    return _db.insert(
+        'feedings',
+        Feeding(
+          id: Db.newId(),
+          babyId: babyId,
+          startTime: now,
+          type: FeedingType.breast,
+          segments: [FeedSegment(side: side, start: now)],
+        ).toMap());
   }
 
   Future<void> switchFeedingSide(String babyId, Feeding feeding) =>
-      _sub(babyId, 'feedings').doc(feeding.id).update(_touch({
-            'segments': [
-              for (final s in switchSide(feeding.segments, DateTime.now()))
-                s.toMap()
-            ],
-          }));
+      _db.update('feedings', {
+        'id': feeding.id
+      }, {
+        'segments': [
+          for (final s in switchSide(feeding.segments, DateTime.now())) s.toMap()
+        ],
+      });
 
   Future<void> stopFeeding(String babyId, Feeding feeding) {
     final now = DateTime.now();
-    return _sub(babyId, 'feedings').doc(feeding.id).update(_touch({
-          'endTime': Timestamp.fromDate(now),
-          'segments': [
-            for (final s in closeSegments(feeding.segments, now)) s.toMap()
-          ],
-        }));
+    return _db.update('feedings', {
+      'id': feeding.id
+    }, {
+      'end_time': iso(now),
+      'segments': [
+        for (final s in closeSegments(feeding.segments, now)) s.toMap()
+      ],
+    });
   }
 
-  Future<void> logBottle(String babyId, double ml, DateTime at) {
-    final ref = _sub(babyId, 'feedings').doc();
-    return ref.set(_stamp(Feeding(
-      id: ref.id,
-      babyId: babyId,
-      startTime: at,
-      endTime: at,
-      type: FeedingType.bottle,
-      amount: ml,
-    ).toMap()));
-  }
+  Future<void> logBottle(String babyId, double ml, DateTime at) => _db.insert(
+      'feedings',
+      Feeding(
+        id: Db.newId(),
+        babyId: babyId,
+        startTime: at,
+        endTime: at,
+        type: FeedingType.bottle,
+        amount: ml,
+      ).toMap());
 
-  Future<void> logDiaper(String babyId, DiaperType type, DateTime at) {
-    final ref = _sub(babyId, 'diapers').doc();
-    return ref.set(_stamp(
-        Diaper(id: ref.id, babyId: babyId, time: at, type: type).toMap()));
-  }
+  Future<void> logDiaper(String babyId, DiaperType type, DateTime at) =>
+      _db.insert(
+          'diapers',
+          Diaper(id: Db.newId(), babyId: babyId, time: at, type: type)
+              .toMap());
 
-  Future<void> startSleep(String babyId) {
-    final ref = _sub(babyId, 'sleeps').doc();
-    return ref.set(_stamp(
-        Sleep(id: ref.id, babyId: babyId, startTime: DateTime.now()).toMap()));
-  }
+  Future<void> startSleep(String babyId) => _db.insert(
+      'sleeps',
+      Sleep(id: Db.newId(), babyId: babyId, startTime: DateTime.now())
+          .toMap());
 
-  Future<void> stopSleep(String babyId, Sleep sleep) => _sub(babyId, 'sleeps')
-      .doc(sleep.id)
-      .update(_touch({'endTime': Timestamp.fromDate(DateTime.now())}));
+  Future<void> stopSleep(String babyId, Sleep sleep) => _db.update(
+      'sleeps', {'id': sleep.id}, {'end_time': iso(DateTime.now())});
 
   Future<void> deleteLogEntry(String babyId, LogEntry entry) {
-    final name = switch (entry.kind) {
+    final table = switch (entry.kind) {
       LogKind.feeding => 'feedings',
       LogKind.diaper => 'diapers',
       LogKind.sleep => 'sleeps',
     };
-    return _sub(babyId, name).doc(entry.id).delete();
+    return _db.delete(table, {'id': entry.id});
   }
 
   // --- Aşı takvimi ve büyüme ---
 
-  /// Yapılan dozlar (belge kimliği = takvimdeki doz kimliği), canlı.
+  /// Yapılan dozlar (anahtar = takvimdeki doz kimliği), canlı.
   Stream<Map<String, DoseRecord>> doseRecords(String babyId) =>
-      _sub(babyId, 'vaccineDoses').snapshots().map((s) => {
-            for (final d in s.docs) d.id: DoseRecord.fromFirestore(d),
+      _db.watch('vaccine_doses', eq: {'baby_id': babyId}).map((rows) => {
+            for (final r in rows)
+              r['dose_id'] as String:
+                  DoseRecord.fromMap(r['dose_id'] as String, r),
           });
 
-  /// Dozu yapıldı işaretler. [exists]: kayıt zaten var (tarih/not
-  /// düzeltmesi) — eş de düzeltebilsin diye createdBy korunur.
+  /// Dozu yapıldı işaretler ya da düzeltir. Düzeltmede kaydı giren korunur
+  /// (sunucu tetikleyicisi); boş not/belirti alanları da yazılır.
   Future<void> markDoseDone(String babyId, DoseRecord record,
       {bool exists = false}) {
-    final ref = _sub(babyId, 'vaccineDoses').doc(record.doseId);
-    if (!exists) return ref.set(_stamp(record.toMap()));
-    return ref.update(_touch({
-      'note': FieldValue.delete(),
-      'reactions': FieldValue.delete(),
-      ...record.toMap(),
-    }));
+    if (!exists) {
+      return _db.insert(
+          'vaccine_doses',
+          {'baby_id': babyId, 'dose_id': record.doseId, ...record.toMap()},
+          pk: const ['baby_id', 'dose_id']);
+    }
+    return _db.update('vaccine_doses',
+        {'baby_id': babyId, 'dose_id': record.doseId}, record.toMap());
   }
 
   Future<void> unmarkDose(String babyId, String doseId) =>
-      _sub(babyId, 'vaccineDoses').doc(doseId).delete();
+      _db.delete('vaccine_doses', {'baby_id': babyId, 'dose_id': doseId});
 
   /// Ölçümler, eskiden yeniye, canlı.
   Stream<List<Growth>> growthLog(String babyId) =>
-      _sub(babyId, 'growth').orderBy('date').snapshots().map((s) => s.docs
-          .map((d) => Growth.fromMap({...d.data(), 'id': d.id}))
-          .toList());
+      _watch('growth', babyId, Growth.fromMap, orderBy: 'date');
 
   Future<void> logGrowth(String babyId, DateTime date,
-      {double? weight, double? height, double? head}) {
-    final ref = _sub(babyId, 'growth').doc();
-    return ref.set(_stamp(Growth(
-      id: ref.id,
-      babyId: babyId,
-      date: date,
-      weight: weight,
-      height: height,
-      headCircumference: head,
-    ).toMap()));
-  }
+          {double? weight, double? height, double? head}) =>
+      _db.insert(
+          'growth',
+          Growth(
+            id: Db.newId(),
+            babyId: babyId,
+            date: date,
+            weight: weight,
+            height: height,
+            headCircumference: head,
+          ).toMap());
 
   Future<void> deleteGrowth(String babyId, String id) =>
-      _sub(babyId, 'growth').doc(id).delete();
+      _db.delete('growth', {'id': id});
 
   // --- Ek gıda ve alerji ---
 
   /// Tüm besin denemeleri, yeniden eskiye, canlı.
-  Stream<List<FoodTrial>> foodTrials(String babyId) => _sub(
-          babyId, 'foodTrials')
-      .orderBy('time', descending: true)
-      .snapshots()
-      .map((s) => [for (final d in s.docs) FoodTrial.fromMap(d.id, d.data())]);
+  Stream<List<FoodTrial>> foodTrials(String babyId) => _watch('food_trials',
+      babyId, (r) => FoodTrial.fromMap(r['id'] as String, r),
+      orderBy: 'time', descending: true);
 
-  Future<void> logFoodTrial(String babyId, FoodTrial trial) =>
-      _sub(babyId, 'foodTrials').doc().set(_stamp(trial.toMap()));
+  Future<void> logFoodTrial(String babyId, FoodTrial trial) => _db.insert(
+      'food_trials', {'id': Db.newId(), 'baby_id': babyId, ...trial.toMap()});
 
   Future<void> deleteFoodTrial(String babyId, String id) =>
-      _sub(babyId, 'foodTrials').doc(id).delete();
+      _db.delete('food_trials', {'id': id});
 
   /// Alerji işaretli besinler: anahtar → görünen ad.
   Stream<Map<String, String>> foodAllergies(String babyId) =>
-      _sub(babyId, 'foodAllergies').snapshots().map((s) => {
-            for (final d in s.docs) d.id: d.data()['food'] as String? ?? d.id,
+      _db.watch('food_allergies', eq: {'baby_id': babyId}).map((rows) => {
+            for (final r in rows)
+              r['food_key'] as String:
+                  r['food'] as String? ?? r['food_key'] as String,
           });
 
-  /// Belge kimliği besin anahtarı: aynı besin iki kez işaretlenemez.
+  /// Anahtar besin anahtarı: aynı besin iki kez işaretlenemez.
   Future<void> setFoodAllergy(String babyId, String food, bool allergy) {
-    final ref = _sub(babyId, 'foodAllergies').doc(foodKey(food));
-    return allergy ? ref.set(_stamp({'food': food})) : ref.delete();
+    final match = {'baby_id': babyId, 'food_key': foodKey(food)};
+    return allergy
+        ? _db.insert('food_allergies', {...match, 'food': food},
+            pk: const ['baby_id', 'food_key'])
+        : _db.delete('food_allergies', match);
   }
 
   // --- Sağlık günlüğü (ateş, ilaç, doktor) ---
 
-  Stream<List<HealthEntry>> healthLog(String babyId, {int? limit}) {
-    Query<Map<String, dynamic>> q =
-        _sub(babyId, 'healthLogs').orderBy('time', descending: true);
-    if (limit != null) q = q.limit(limit);
-    return q.snapshots().map(
-        (s) => [for (final d in s.docs) HealthEntry.fromMap(d.id, d.data())]);
-  }
+  Stream<List<HealthEntry>> healthLog(String babyId, {int? limit}) => _watch(
+      'health_logs', babyId, (r) => HealthEntry.fromMap(r['id'] as String, r),
+      orderBy: 'time', descending: true, limit: limit);
 
-  Future<void> logHealth(String babyId, HealthEntry entry) =>
-      _sub(babyId, 'healthLogs').doc().set(_stamp(entry.toMap()));
+  Future<void> logHealth(String babyId, HealthEntry entry) => _db.insert(
+      'health_logs', {'id': Db.newId(), 'baby_id': babyId, ...entry.toMap()});
 
   Future<void> deleteHealth(String babyId, String id) =>
-      _sub(babyId, 'healthLogs').doc(id).delete();
+      _db.delete('health_logs', {'id': id});
 
   // --- Anne kilo takibi (gebelik) ---
 
   /// Tartılar, eskiden yeniye, canlı.
-  Stream<List<MotherWeight>> motherWeights(String babyId) =>
-      _sub(babyId, 'motherWeights').orderBy('date').snapshots().map((s) =>
-          [for (final d in s.docs) MotherWeight.fromMap(d.id, d.data())]);
+  Stream<List<MotherWeight>> motherWeights(String babyId) => _watch(
+      'mother_weights',
+      babyId,
+      (r) => MotherWeight.fromMap(r['id'] as String, r),
+      orderBy: 'date');
 
-  Future<void> logMotherWeight(String babyId, MotherWeight w) =>
-      _sub(babyId, 'motherWeights').doc().set(_stamp(w.toMap()));
+  Future<void> logMotherWeight(String babyId, MotherWeight w) => _db.insert(
+      'mother_weights', {'id': Db.newId(), 'baby_id': babyId, ...w.toMap()});
 
   Future<void> deleteMotherWeight(String babyId, String id) =>
-      _sub(babyId, 'motherWeights').doc(id).delete();
+      _db.delete('mother_weights', {'id': id});
 
   // --- Tekme sayımı (gebelik) ---
 
   /// Son sayımlar, canlı: eşin girdiği oturum da anında görünür.
   Stream<List<KickSession>> kickSessions(String babyId, {int limit = 20}) =>
-      _sub(babyId, 'kicks')
-          .orderBy('startedAt', descending: true)
-          .limit(limit)
-          .snapshots()
-          .map((s) => s.docs.map(KickSession.fromFirestore).toList());
+      _watch('kicks', babyId, KickSession.fromMap,
+          orderBy: 'started_at', descending: true, limit: limit);
 
-  Future<void> addKickSession(String babyId, KickSession session) =>
-      _sub(babyId, 'kicks').add(_stamp(session.toMap()));
+  Future<void> addKickSession(String babyId, KickSession session) => _db
+      .insert('kicks', {'id': Db.newId(), 'baby_id': babyId, ...session.toMap()});
 
   Future<void> deleteKickSession(String babyId, String sessionId) =>
-      _sub(babyId, 'kicks').doc(sessionId).delete();
+      _db.delete('kicks', {'id': sessionId});
 
   // --- Kasılma zamanlayıcı (gebelik) ---
 
-  /// Son oturumlar, canlı. Etkin oturum (endedAt yok) eşte de görünür.
+  /// Son oturumlar, canlı. Etkin oturum (bitiş yok) eşte de görünür.
   Stream<List<ContractionSession>> contractionSessions(String babyId,
           {int limit = 10}) =>
-      _sub(babyId, 'contractions')
-          .orderBy('startedAt', descending: true)
-          .limit(limit)
-          .snapshots()
-          .map((s) => s.docs.map(ContractionSession.fromFirestore).toList());
+      _watch('contractions', babyId, ContractionSession.fromMap,
+          orderBy: 'started_at', descending: true, limit: limit);
 
-  /// İlk kasılmada oturum açar. Kimlik istemcide üretilir; yerel kopya
-  /// hemen yazılır, dönen Future sunucu onayını bekler.
-  Future<void> startContractionSession(String babyId, ContractionLog log) {
-    final ref = _sub(babyId, 'contractions').doc();
-    return ref.set(_stamp({
-      'startedAt': Timestamp.fromDate(log.items.first.start),
-      'endedAt': null,
-      'contractions': [for (final c in log.items) c.toMap()],
-    }));
-  }
+  /// İlk kasılmada oturum açar; kimlik istemcide üretilir.
+  Future<void> startContractionSession(String babyId, ContractionLog log) =>
+      _db.insert('contractions', {
+        'id': Db.newId(),
+        'baby_id': babyId,
+        'started_at': iso(log.items.first.start),
+        'ended_at': null,
+        'contractions': [for (final c in log.items) c.toMap()],
+      });
 
   /// Her başla/bitir/geri al sonrası kasılma listesini yazar.
   Future<void> saveContractions(
@@ -712,70 +455,71 @@ class BabyProvider with ChangeNotifier {
     ContractionLog log, {
     DateTime? endedAt,
   }) =>
-      _sub(babyId, 'contractions').doc(sessionId).update(_touch({
-            'contractions': [for (final c in log.items) c.toMap()],
-            if (endedAt != null) 'endedAt': Timestamp.fromDate(endedAt),
-          }));
+      _db.update('contractions', {
+        'id': sessionId
+      }, {
+        'contractions': [for (final c in log.items) c.toMap()],
+        if (endedAt != null) 'ended_at': iso(endedAt),
+      });
 
   Future<void> deleteContractionSession(String babyId, String sessionId) =>
-      _sub(babyId, 'contractions').doc(sessionId).delete();
+      _db.delete('contractions', {'id': sessionId});
 
   // --- Doğuma hazırlık ---
-  // Yazmalar sunucu onayını beklemez (çevrimdışı da çalışsın); dönen Future
-  // yalnızca hata yakalamak için.
 
-  Stream<List<BagItem>> bagItems(String babyId) => _sub(babyId, 'bagItems')
-      .snapshots()
-      .map((s) => sortBagItems(s.docs.map(BagItem.fromFirestore)));
+  Stream<List<BagItem>> bagItems(String babyId) =>
+      _db.watch('bag_items', eq: {'baby_id': babyId}).map(
+          (rows) => sortBagItems(rows.map(BagItem.fromMap)));
 
-  /// Önerilen listeyi tek seferde ekler.
-  Future<void> addSuggestedBagItems(String babyId) {
-    final batch = _firestore.batch();
-    final col = _sub(babyId, 'bagItems');
+  /// Önerilen listeyi ekler.
+  Future<void> addSuggestedBagItems(String babyId) async {
     for (var i = 0; i < kSuggestedBagItems.length; i++) {
       final (cat, title) = kSuggestedBagItems[i];
-      batch.set(
-          col.doc(),
-          _stamp(
-              BagItem(id: '', title: title, category: cat, order: i).toMap()));
+      await _db.insert('bag_items', {
+        'id': Db.newId(),
+        'baby_id': babyId,
+        ...BagItem(id: '', title: title, category: cat, order: i).toMap(),
+      });
     }
-    return batch.commit();
   }
 
   Future<void> addBagItem(String babyId, String title, BagCategory category) =>
-      _sub(babyId, 'bagItems').add(_stamp(BagItem(
-        id: '',
-        title: title.trim(),
-        category: category,
-        order: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      ).toMap()));
+      _db.insert('bag_items', {
+        'id': Db.newId(),
+        'baby_id': babyId,
+        ...BagItem(
+          id: '',
+          title: title.trim(),
+          category: category,
+          order: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        ).toMap(),
+      });
 
   Future<void> setBagItemChecked(String babyId, String itemId, bool checked) =>
-      _sub(babyId, 'bagItems').doc(itemId).update(_touch({
-            'checked': checked,
-            'checkedByRole': checked ? _role?.name : null,
-          }));
+      _db.update('bag_items', {
+        'id': itemId
+      }, {
+        'checked': checked,
+        'checked_by_role': checked ? _role?.name : null,
+      });
 
   Future<void> deleteBagItem(String babyId, String itemId) =>
-      _sub(babyId, 'bagItems').doc(itemId).delete();
+      _db.delete('bag_items', {'id': itemId});
 
-  DocumentReference<Map<String, dynamic>> _birthPlanRef(String babyId) =>
-      _sub(babyId, 'plans').doc('birth');
+  /// (plan, kayıt var mı). Kayıt yoksa boş plan döner.
+  Stream<(BirthPlan, bool)> birthPlan(String babyId) =>
+      _db.watch('birth_plans', eq: {'baby_id': babyId}).map((rows) => rows
+              .isEmpty
+          ? (const BirthPlan(), false)
+          : (BirthPlan.fromMap(rows.first), true));
 
-  /// (plan, belge var mı). Belge yoksa boş plan döner.
-  Stream<(BirthPlan, bool)> birthPlan(String babyId) => _birthPlanRef(babyId)
-      .snapshots()
-      .map((d) => (BirthPlan.fromMap(d.data()), d.exists));
-
-  /// İlk kayıtta createdBy yazılır; sonra eşin güncellemesi createdBy'ı
-  /// korur (kural bunu ister).
+  /// Bebek başına tek plan; eşin güncellemesinde ilk giren korunur (sunucu).
   Future<void> saveBirthPlan(String babyId, BirthPlan plan,
-      {required bool exists}) {
-    final ref = _birthPlanRef(babyId);
-    return exists
-        ? ref.update(_touch(plan.toMap()))
-        : ref.set(_stamp(plan.toMap()));
-  }
+          {required bool exists}) =>
+      exists
+          ? _db.update('birth_plans', {'baby_id': babyId}, plan.toMap())
+          : _db.insert('birth_plans', {'baby_id': babyId, ...plan.toMap()},
+              pk: const ['baby_id']);
 
   /// Doğum: bebeği doğum sonrası moda geçirir, doğum bilgilerini yazar,
   /// ölçümler varsa ilk büyüme kaydını ekler.
@@ -792,22 +536,26 @@ class BabyProvider with ChangeNotifier {
       name: name,
       gender: gender,
     );
-    final batch = _firestore.batch();
-    batch.update(_babiesRef.doc(baby.id),
-        _touch({...updated.toMap(), 'birth': info.toMap()}));
+    await _db.update('babies', {'id': baby.id},
+        {..._withoutId(updated.toMap()), 'birth': info.toMap()});
     if (info.hasMeasurements) {
-      batch.set(
-          _sub(baby.id, 'growth').doc(),
-          _stamp({
-            'babyId': baby.id,
-            'date': Timestamp.fromDate(birthDate),
-            'weight': info.weightKg,
-            'height': info.lengthCm,
-            'headCircumference': info.headCm,
-            'atBirth': true,
-          }));
+      await _db.insert(
+          'growth',
+          Growth(
+            id: Db.newId(),
+            babyId: baby.id,
+            date: birthDate,
+            weight: info.weightKg,
+            height: info.lengthCm,
+            headCircumference: info.headCm,
+            atBirth: true,
+          ).toMap());
     }
-    _updateBaby(updated);
-    await batch.commit();
+  }
+
+  @override
+  void dispose() {
+    _babiesSub?.cancel();
+    super.dispose();
   }
 }
