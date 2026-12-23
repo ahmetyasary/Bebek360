@@ -1,4 +1,4 @@
-package com.example.bebek360
+package com.smartlogy.bebek360
 
 import io.flutter.embedding.android.FlutterActivity
 

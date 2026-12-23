@@ -201,7 +201,7 @@ class FamilyScreen extends StatelessWidget {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 leading: const Icon(Icons.settings_outlined),
                 title: const Text('Ayarlar'),
-                subtitle: const Text('Tema, bebek teması, dil, çıkış'),
+                subtitle: const Text('Tema, bebek teması, dil, hesap'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _push(
                   context,

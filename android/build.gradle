@@ -9,6 +9,13 @@ rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+// Lint'in yorum denetimi Java 17 ile çöküyor (List.removeLast, Java 21 ister).
+// Yalnız eklentilerde açık olan bu iki yorum kontrolü kapatılır, kalanı çalışır.
+subprojects {
+    plugins.withId("com.android.library") {
+        android.lint.disable.addAll(["EasterEgg", "StopShip"])
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }

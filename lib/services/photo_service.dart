@@ -72,4 +72,15 @@ class PhotoService {
       return false;
     }
   }
+
+  /// Ailenin tüm fotoğrafları ({familyId}/{babyId}/...). Hata fırlatır:
+  /// hesap silme, dosyalar silinmeden devam etmemeli.
+  Future<void> deleteFamilyPhotos(String familyId) async {
+    for (final dir in await _bucket.list(path: familyId)) {
+      final folder = '$familyId/${dir.name}';
+      final files = await _bucket.list(path: folder);
+      if (files.isEmpty) continue;
+      await _bucket.remove([for (final f in files) '$folder/${f.name}']);
+    }
+  }
 }

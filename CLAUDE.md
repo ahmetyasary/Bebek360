@@ -145,6 +145,10 @@ Kurallar:
     bildirimi (`feedback_screen.dart`, `feedback/{id}` yalnız oluşturulur, kimse okuyamaz;
     konsoldan bakılır). Eski `health_screen.dart` ve `profile_screen.dart` silindi.
     Kurallar değişti: yayınlanmadan üye çıkarma ve hata bildirimi çalışmaz.
+12. Mağaza yayını (sürüyor): sıralı liste `docs/magaza-yayin.md`. Hesap silme
+    (`delete_account_screen.dart`, `AuthProvider.deleteAccount`), iOS yalnız iPhone, Android
+    kimliği `com.smartlogy.bebek360`, yayın imzası `android/key.properties` (git'e girmez).
+    Gizlilik politikası taslağı `docs/gizlilik-politikasi.md`; adresi `config/app_links.dart`.
 
 Değerlendirilecek fikirler (Philips Pregnancy+/Baby+ gibi uygulamalardan ilham — yalnızca
 fikir; metin, görsel ve 3D model kopyalanmaz): boyut karşılaştırması (meyve/hayvan),

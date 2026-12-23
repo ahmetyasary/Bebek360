@@ -36,7 +36,7 @@ class NotificationService {
         // dilimi ayrıca gerekmez.
         tzdata.initializeTimeZones();
         await _plugin.initialize(const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('@mipmap/launcher_icon'),
           // İzin yalnızca kullanıcı hatırlatmaları açınca istenir.
           iOS: DarwinInitializationSettings(
             requestAlertPermission: false,

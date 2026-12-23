@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/app_links.dart';
 import '../providers/theme_provider.dart';
 import '../providers/locale_provider.dart';
 import '../theme/baby_palette.dart';
 import '../providers/auth_provider.dart';
+import 'delete_account_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -109,12 +112,36 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (AppLinks.privacyPolicy.isNotEmpty)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Gizlilik politikası'),
+                trailing: const Icon(Icons.open_in_new_rounded),
+                onTap: () => launchUrl(Uri.parse(AppLinks.privacyPolicy),
+                    mode: LaunchMode.externalApplication),
+              ),
+            ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.logout_rounded),
               title: const Text('Çıkış yap'),
-              // RootGate çıkışı algılayıp giriş ekranına döner.
-              onTap: () => context.read<AuthProvider>().signOut(),
+              // RootGate giriş ekranına döner; ayarlar üstte kalmasın.
+              onTap: () async {
+                final navigator = Navigator.of(context);
+                await context.read<AuthProvider>().signOut();
+                navigator.popUntil((r) => r.isFirst);
+              },
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.delete_forever_outlined,
+                  color: Theme.of(context).colorScheme.error),
+              title: Text('Hesabımı sil',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const DeleteAccountScreen())),
             ),
           ),
         ],
