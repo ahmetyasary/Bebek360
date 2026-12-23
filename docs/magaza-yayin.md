@@ -13,7 +13,7 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
 
 ## Aşama 2 — Doğrulama
 
-6. [ ] **A** `supabase/tests/rls_test.sql` dosyasını SQL Editor'da çalıştır (26 kontrol, "HATA" çıkmamalı)
+6. [x] **A** `supabase/tests/rls_test.sql` SQL Editor'da çalıştırıldı (23 Aralık 2026): 26 kontrol geçti
 7. [x] **A+C** İnceleme hesabı ve örnek bebek (inceleme bitene kadar silinmez, şifresi değişmez)
 8. [ ] **A** Eşinle iki telefonda dene: koda katılma, kaydın anında görünmesi
 9. [ ] **A+C** İnternetsiz kayıt, fotoğraf yükleme, hata bildirimi
