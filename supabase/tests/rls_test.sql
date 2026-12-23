@@ -74,7 +74,10 @@ begin
   exception when others then out := out || '15 dolu aile: ' || sqlerrm || ' | '; end;
   -- hata bildirimi
   insert into public.feedback (kind, text) values ('bug', 'Deneme bildirimi metni');
-  select count(*) into n from public.feedback;         out := out || format('16 bildirim okunamaz=%s | ', n);
+  begin
+    select count(*) into n from public.feedback;
+    out := out || case when n = 0 then '16 bildirim okunamaz | ' else '16 HATA bildirim okundu | ' end;
+  exception when insufficient_privilege then out := out || '16 bildirim okunamaz | '; end;
   begin
     insert into public.feedback (kind, text, created_by) values ('bug', 'Başkası adına bildirim', u1);
     out := out || '17 HATA başkası adına bildirim | ';
