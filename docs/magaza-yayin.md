@@ -14,7 +14,7 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
 ## Aşama 2 — Doğrulama
 
 6. [ ] **A** `supabase/tests/rls_test.sql` dosyasını SQL Editor'da çalıştır (26 kontrol, "HATA" çıkmamalı)
-7. [ ] **A** İnceleme hesabı aç, içine örnek aile ve bebek koy
+7. [x] **A+C** İnceleme hesabı ve örnek bebek (inceleme bitene kadar silinmez, şifresi değişmez)
 8. [ ] **A** Eşinle iki telefonda dene: koda katılma, kaydın anında görünmesi
 9. [ ] **A+C** İnternetsiz kayıt, fotoğraf yükleme, hata bildirimi
 10. [ ] **A+C** Android'de baştan sona deneme (derleniyor ve giriş ekranı açılıyor; giriş sonrası denenmedi). Emülatör: `Bebek360_Test`
@@ -34,16 +34,16 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
 18. [ ] **A+C** Mağaza formları
     - [x] App Store: gizlilik beyanı, içerik hakları, yaş sınırı 13+, ücretsiz, yalnız Türkiye
     - [x] Play: gizlilik, reklam, sağlık beyanı, mağaza metni/görselleri, kategori (Ebeveynlik), iletişim
-    - [x] Play veri güvenliği yanıtları taslakta (hedef kitle bitince gönderilir)
-    - [ ] **A** İnceleme hesabının e-posta ve şifresi (iki mağazada)
+    - [x] Play veri güvenliği
+    - [x] İnceleme hesabı bilgileri (iki mağazada)
     - [x] Play içerik derecelendirmesi (IARC): PEGI 3 / tüm yaşlar
-    - [ ] **C** Play hedef kitle 18+ (inceleme hesabı girilince açılır)
+    - [x] Play hedef kitle 18+
     - [ ] **A+C** Play görsellerinin yapay zekâ beyanı
 
 ## Aşama 5 — Yayın
 
 19. [ ] **A+C** Sürüm 1.0.0+3: App Store Connect'e yüklendi; Play'de kapalı test taslağı hazır (Türkiye), paketi (61 MB) Ahmet sürükleyip bırakacak
-20. [ ] **C** App Store incelemesine gönder (inceleme hesabı girilince)
+20. [x] **C** App Store incelemesine gönderildi (23 Aralık 2026, 1.0.0 derleme 3; onaylanınca otomatik yayınlanır)
 21. [ ] **A** Kapalı test bitince Play üretim erişimi iste ve yayınla
 
 ---
