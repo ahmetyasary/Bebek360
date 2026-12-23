@@ -42,9 +42,9 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
 
 ## Aşama 5 — Yayın
 
-19. [ ] **A+C** Sürüm 1.0.0+3: App Store Connect'e yüklendi; Play'de kapalı test taslağı hazır (Türkiye), paketi (61 MB) Ahmet sürükleyip bırakacak
+19. [x] **A+C** Sürüm 1.0.0+3 iki mağazaya yüklendi; Play kapalı testi (Alpha, Türkiye, "Tester" listesi 5 kişi) 23 Aralık 2026'da Google incelemesine gönderildi
 20. [x] **C** App Store incelemesine gönderildi (23 Aralık 2026, 1.0.0 derleme 3; onaylanınca otomatik yayınlanır)
-21. [ ] **A** Kapalı test bitince Play üretim erişimi iste ve yayınla
+21. [ ] **A** Test kullanıcısını en az 12'ye çıkar (7 kişi daha); 12 kişi katıldıktan 14 gün sonra Play üretim erişimi iste
 
 ---
 
