@@ -36,7 +36,9 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
     - [x] Play: gizlilik, reklam, sağlık beyanı, mağaza metni/görselleri, kategori (Ebeveynlik), iletişim
     - [x] Play veri güvenliği yanıtları taslakta (hedef kitle bitince gönderilir)
     - [ ] **A** İnceleme hesabının e-posta ve şifresi (iki mağazada)
-    - [ ] **A+C** Play içerik derecelendirmesi (IARC şartları), hedef kitle 18+, görsellerin yapay zekâ beyanı
+    - [x] Play içerik derecelendirmesi (IARC): PEGI 3 / tüm yaşlar
+    - [ ] **C** Play hedef kitle 18+ (inceleme hesabı girilince açılır)
+    - [ ] **A+C** Play görsellerinin yapay zekâ beyanı
 
 ## Aşama 5 — Yayın
 
