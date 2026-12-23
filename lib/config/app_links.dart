@@ -1,6 +1,7 @@
-/// Uygulama dışındaki sayfalar.
+/// Uygulama dışındaki sayfalar (kaynak: gh-pages dalı).
 class AppLinks {
-  /// Gizlilik politikası (taslak: docs/gizlilik-politikasi.md). Sayfa
-  /// yayınlanınca adresi yaz; boşken ayarlarda satır gösterilmez.
-  static const privacyPolicy = '';
+  static const _site = 'https://ahmetyasary.github.io/Bebek360';
+
+  static const privacyPolicy = '$_site/privacy.html';
+  static const support = '$_site/support.html';
 }

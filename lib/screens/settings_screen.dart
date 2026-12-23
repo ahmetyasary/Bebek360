@@ -112,16 +112,15 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (AppLinks.privacyPolicy.isNotEmpty)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.privacy_tip_outlined),
-                title: const Text('Gizlilik politikası'),
-                trailing: const Icon(Icons.open_in_new_rounded),
-                onTap: () => launchUrl(Uri.parse(AppLinks.privacyPolicy),
-                    mode: LaunchMode.externalApplication),
-              ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Gizlilik politikası'),
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: () => launchUrl(Uri.parse(AppLinks.privacyPolicy),
+                  mode: LaunchMode.externalApplication),
             ),
+          ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.logout_rounded),

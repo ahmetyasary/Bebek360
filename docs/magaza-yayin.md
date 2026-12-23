@@ -21,21 +21,21 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
 
 ## Aşama 3 — Hukuk ve gizlilik
 
-11. [ ] **A** Politikadaki boşlukları doldur, hukukçuya onaylat
-12. [ ] **A+C** Politikayı ve hesap silme sayfasını internette yayınla (Play, silme için de bir web adresi ister)
-13. [ ] **C** Adresi `lib/config/app_links.dart` dosyasına yaz; hukukçu isterse kayıt ekranına açık rıza onayı ekle
+11. [ ] **A** Yayındaki politikayı hukukçuya onaylat (yayınlandı, hukukçu görmedi; yurt dışına aktarım dayanağı yazılmadı)
+12. [x] **C** Politikayı ve hesap silme sayfasını internette yayınla (Play, silme için de bir web adresi ister)
+13. [x] **C** Adresler `lib/config/app_links.dart` içinde; kayıt ekranında açık rıza onayı
 
 ## Aşama 4 — Mağaza hesapları ve sayfaları
 
-14. [ ] **A** Google Play Console hesabı (yeni kişisel hesapta 12 kişiyle 14 günlük kapalı test gerekir; **erken başlat**)
-15. [ ] **A** Android yayın anahtarı (aşağıda)
-16. [ ] **C** Mağaza metni: ad, kısa/uzun açıklama, anahtar kelimeler
-17. [ ] **C** Ekran görüntüleri (iPhone ve Android) + Play öne çıkan görsel
+14. [x] **A** Google Play Console hesabı var (12 kişilik test şartının bu hesaba uygulanıp uygulanmadığı belli değil; yeni kişisel hesapta 12 kişiyle 14 günlük kapalı test gerekir; **erken başlat**)
+15. [x] **C** Android yayın anahtarı (aşağıda)
+16. [x] **C** Mağaza metni: `store/metinler.md`
+17. [x] **C** Ekran görüntüleri: `store/ios`, `store/play` (`store/render.py`; örnek veri `tool/demo`)
 18. [ ] **A+C** App Store gizlilik beyanı, Play veri güvenliği formu, yaş sınırı, sağlık uygulaması beyanı
 
 ## Aşama 5 — Yayın
 
-19. [ ] **C** Yeni sürümü yükle: TestFlight + Play kapalı test
+19. [ ] **C** Sürüm 1.0.0+3: App Store Connect'e yüklendi; Play'e yüklenecek
 20. [ ] **A** App Store incelemesine gönder
 21. [ ] **A** Kapalı test bitince Play üretim erişimi iste ve yayınla
 
@@ -43,20 +43,9 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
 
 ## Android yayın anahtarı
 
-Bu komutu sen çalıştır; şifreyi terminale kendin yaz. Dosyayı ve şifreyi parola
-yöneticinde yedekle. Repo herkese açık: ikisi de git'e girmemeli.
+Anahtar repo dışında: `~/MyApps/bebek360-signing/` (`bebek360-upload.jks` ve şifreyi
+içeren `key.properties.backup`). Bu klasörü parola yöneticisinde ya da güvenli bir
+yerde yedekle. Repo herkese açık: anahtar ve şifre git'e girmemeli.
 
-```bash
-keytool -genkey -v -keystore ~/bebek360-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
-```
-
-Sonra `android/key.properties` dosyasını oluştur (`.gitignore` içinde):
-
-```properties
-storeFile=/Users/ahmetyasary/bebek360-upload.jks
-storePassword=...
-keyAlias=upload
-keyPassword=...
-```
-
-Dosya yoksa yayın derlemesi debug anahtarıyla imzalanır; Play bunu kabul etmez.
+Derleme `android/key.properties` dosyasını okur (`.gitignore` içinde). Dosya yoksa
+yayın derlemesi debug anahtarıyla imzalanır; Play bunu kabul etmez.

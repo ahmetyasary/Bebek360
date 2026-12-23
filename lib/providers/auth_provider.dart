@@ -54,9 +54,14 @@ class AuthProvider with ChangeNotifier {
         }
       });
 
-  /// E-posta onayı açıksa oturum açılmaz ([isLoggedIn] false kalır).
+  /// Yalnız açık rıza verildikten sonra çağrılır. E-posta onayı açıksa oturum açılmaz ([isLoggedIn] false kalır).
   Future<void> signUp(String email, String password) =>
-      _busy(() => _auth.signUp(email: email, password: password));
+      _busy(() => _auth.signUp(
+            email: email,
+            password: password,
+            // Kayıt ekranındaki açık rızanın zamanı.
+            data: {'consent_at': DateTime.now().toUtc().toIso8601String()},
+          ));
 
   Future<void> signOut() async {
     await _auth.signOut();

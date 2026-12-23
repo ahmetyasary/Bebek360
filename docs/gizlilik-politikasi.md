@@ -1,7 +1,7 @@
 # Bebek360 Gizlilik Politikası ve Aydınlatma Metni
 
-> **TASLAK — yayınlanmadı.** Köşeli parantezli yerler doldurulmalı ve metin
-> KVKK/GDPR açısından bir hukukçu tarafından onaylanmalı.
+> **Eski taslak.** Geçerli metin `gh-pages` dalındaki `privacy.html`:
+> https://ahmetyasary.github.io/Bebek360/privacy.html (hukukçu onayı bekliyor).
 
 Yürürlük tarihi: [TARİH]
 

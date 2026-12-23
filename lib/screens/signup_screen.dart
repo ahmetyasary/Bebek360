@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/app_links.dart';
 import '../providers/auth_provider.dart';
 import '../utils/auth_errors.dart';
 
@@ -19,6 +21,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
+  bool _consent = false;
 
   @override
   void dispose() {
@@ -228,12 +231,38 @@ class _SignupScreenState extends State<SignupScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 16),
+                          // Gebelik ve sağlık kayıtları özel nitelikli veri:
+                          // açık rıza olmadan hesap açılmaz (KVKK).
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            value: _consent,
+                            onChanged: (v) =>
+                                setState(() => _consent = v ?? false),
+                            title: Text(
+                              'Girdiğim gebelik, bebek ve sağlık verilerinin '
+                              'gizlilik politikasında anlatıldığı gibi '
+                              'işlenmesine açık rıza veriyorum.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => launchUrl(
+                                  Uri.parse(AppLinks.privacyPolicy),
+                                  mode: LaunchMode.externalApplication),
+                              child: const Text('Gizlilik politikasını oku'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
-                              onPressed:
-                                  authProvider.isLoading ? null : _signup,
+                              onPressed: authProvider.isLoading || !_consent
+                                  ? null
+                                  : _signup,
                               style: ElevatedButton.styleFrom(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 16),
