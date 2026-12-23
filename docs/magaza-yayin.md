@@ -38,7 +38,7 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
     - [x] İnceleme hesabı bilgileri (iki mağazada)
     - [x] Play içerik derecelendirmesi (IARC): PEGI 3 / tüm yaşlar
     - [x] Play hedef kitle 18+
-    - [ ] **A+C** Play görsellerinin yapay zekâ beyanı
+    - [x] Play görsellerinin yapay zekâ beyanı (logo yapay zekâ: simge ve kapak etiketli)
 
 ## Aşama 5 — Yayın
 
