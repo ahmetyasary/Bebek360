@@ -27,16 +27,21 @@ Sıra önemlidir: üstteki bitmeden alttakine geçmek işi tekrar ettirir.
 
 ## Aşama 4 — Mağaza hesapları ve sayfaları
 
-14. [x] **A** Google Play Console hesabı var (12 kişilik test şartının bu hesaba uygulanıp uygulanmadığı belli değil; yeni kişisel hesapta 12 kişiyle 14 günlük kapalı test gerekir; **erken başlat**)
+14. [x] **A** Google Play Console hesabı var. Üretim erişimi için en az 12 kişiyle 14 günlük kapalı test **şart** (panelde yazıyor)
 15. [x] **C** Android yayın anahtarı (aşağıda)
 16. [x] **C** Mağaza metni: `store/metinler.md`
 17. [x] **C** Ekran görüntüleri: `store/ios`, `store/play` (`store/render.py`; örnek veri `tool/demo`)
-18. [ ] **A+C** App Store gizlilik beyanı, Play veri güvenliği formu, yaş sınırı, sağlık uygulaması beyanı
+18. [ ] **A+C** Mağaza formları
+    - [x] App Store: gizlilik beyanı, içerik hakları, yaş sınırı 13+, ücretsiz, yalnız Türkiye
+    - [x] Play: gizlilik, reklam, sağlık beyanı, mağaza metni/görselleri, kategori (Ebeveynlik), iletişim
+    - [x] Play veri güvenliği yanıtları taslakta (hedef kitle bitince gönderilir)
+    - [ ] **A** İnceleme hesabının e-posta ve şifresi (iki mağazada)
+    - [ ] **A+C** Play içerik derecelendirmesi (IARC şartları), hedef kitle 18+, görsellerin yapay zekâ beyanı
 
 ## Aşama 5 — Yayın
 
-19. [ ] **C** Sürüm 1.0.0+3: App Store Connect'e yüklendi; Play'e yüklenecek
-20. [ ] **A** App Store incelemesine gönder
+19. [ ] **A+C** Sürüm 1.0.0+3: App Store Connect'e yüklendi; Play'de kapalı test taslağı hazır (Türkiye), paketi (61 MB) Ahmet sürükleyip bırakacak
+20. [ ] **C** App Store incelemesine gönder (inceleme hesabı girilince)
 21. [ ] **A** Kapalı test bitince Play üretim erişimi iste ve yayınla
 
 ---
