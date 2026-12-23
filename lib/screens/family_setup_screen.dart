@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/family.dart';
+import '../providers/auth_provider.dart';
 import '../providers/family_provider.dart';
 import '../theme/app_theme.dart';
+import 'delete_account_screen.dart';
 
 enum _Mode { create, join }
 
@@ -200,6 +202,27 @@ class _FamilySetupScreenState extends State<FamilySetupScreen> {
                           ? 'Aileyi kur'
                           : 'Aileye katıl'),
                 ),
+              ),
+              const SizedBox(height: 16),
+              // Aile kurmadan da hesaptan çıkılabilmeli ve hesap silinebilmeli.
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => context.read<AuthProvider>().signOut(),
+                    child: const Text('Çıkış yap'),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => const DeleteAccountScreen())),
+                    child: const Text('Hesabımı sil'),
+                  ),
+                ],
               ),
             ],
           ),

@@ -236,9 +236,6 @@ class _RecordsScreenState extends State<RecordsScreen> {
           showDivider: false,
         ),
       ]),
-      const _ComingSoon(items: [
-        (Icons.photo_library_outlined, 'Anılar', 'Fotoğraf günlüğü'),
-      ]),
     ];
   }
 
@@ -319,9 +316,6 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 _open(const VaccineScheduleScreen(), title: 'Aşı takvimi'),
             showDivider: false,
           ),
-        ]),
-        const _ComingSoon(items: [
-          (Icons.photo_library_outlined, 'Anılar', 'Göbek fotoğrafı günlüğü'),
         ]),
       ];
 
@@ -468,55 +462,5 @@ class _RecordRow extends StatelessWidget {
         if (showDivider) Divider(height: 1, color: scheme.outlineVariant),
       ],
     );
-  }
-}
-
-/// Henüz yapılmamış kayıt türleri (dokunulamaz, dürüst bilgi).
-class _ComingSoon extends StatelessWidget {
-  final List<(IconData, String, String?)> items;
-  const _ComingSoon({required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final muted = scheme.onSurfaceVariant;
-    return SectionCard(title: 'YAKINDA', children: [
-      for (final (icon, title, sub) in items)
-        Semantics(
-          label: '$title, yakında',
-          excludeSemantics: true,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(icon, color: muted),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: muted)),
-                      if (sub != null)
-                        Text(sub,
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: muted)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-    ]);
   }
 }

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/photo_service.dart';
+
 /// E-posta/şifre ile giriş (Supabase Auth). Oturum cihazda kalıcıdır;
 /// kullanıcı çıkış yapana kadar yeniden giriş gerekmez.
 class AuthProvider with ChangeNotifier {
@@ -52,9 +54,14 @@ class AuthProvider with ChangeNotifier {
         }
       });
 
-  /// E-posta onayı açıksa oturum açılmaz ([isLoggedIn] false kalır).
+  /// Yalnız açık rıza verildikten sonra çağrılır. E-posta onayı açıksa oturum açılmaz ([isLoggedIn] false kalır).
   Future<void> signUp(String email, String password) =>
-      _busy(() => _auth.signUp(email: email, password: password));
+      _busy(() => _auth.signUp(
+            email: email,
+            password: password,
+            // Kayıt ekranındaki açık rızanın zamanı.
+            data: {'consent_at': DateTime.now().toUtc().toIso8601String()},
+          ));
 
   Future<void> signOut() async {
     await _auth.signOut();
@@ -67,10 +74,38 @@ class AuthProvider with ChangeNotifier {
   Future<void> updatePassword(String newPassword) =>
       _busy(() => _auth.updateUser(UserAttributes(password: newPassword)));
 
-  /// Hesabı siler (supabase: delete_my_account). Ailede tek kişiysen aile ve
-  /// kayıtlar da silinir; eşin varsa kayıtlar ailede kalır.
+  /// Hesabı siler (supabase: delete_my_account). Ailede tek kişiysen aile,
+  /// kayıtlar ve fotoğraflar da silinir; eşin varsa kayıtlar ailede kalır.
   Future<void> deleteAccount() => _busy(() async {
-        await Supabase.instance.client.rpc('delete_my_account');
+        final client = Supabase.instance.client;
+        // Üyeleri sunucudan oku: cihazdaki aile bilgisi eski olabilir ve eşin
+        // fotoğrafları yanlışlıkla silinmemeli (RLS yalnız kendi aileni verir).
+        final members =
+            await client.from('family_members').select('family_id');
+        if (members.length == 1) {
+          // SQL depodaki dosyaları silmez; hesap gidince erişim de kalmaz.
+          await PhotoService.instance
+              .deleteFamilyPhotos(members.single['family_id'] as String);
+        }
+        await client.rpc('delete_my_account');
         await _auth.signOut();
+        await _clearDevice();
       });
+
+  /// Silinen hesabın bu cihazdaki kopyaları (kayıt önbelleği, bekleyen
+  /// yazmalar, yarım tekme sayımı, e-posta). Tema ve dil kalır.
+  Future<void> _clearDevice() async {
+    const prefixes = [
+      'lq.',
+      'outbox.',
+      'family.',
+      'selectedBaby.',
+      'kickDraft.',
+    ];
+    for (final key in _prefs.getKeys().toList()) {
+      if (key == 'email' || prefixes.any(key.startsWith)) {
+        await _prefs.remove(key);
+      }
+    }
+  }
 }
